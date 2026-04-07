@@ -50,11 +50,11 @@ export default async function RootLayout({
       <body className={`antialiased ${jakarta.variable}`}>
         <ThemeProvider
           attribute="class"
-          defaultTheme="system"
-          enableSystem
+          defaultTheme="light"
+          forcedTheme="light"
           disableTransitionOnChange
         >
-          <div className="relative flex h-auto min-h-screen w-full flex-col bg-[#f7f7f7] dark:bg-[#191919] overflow-x-hidden">
+          <div className="relative flex h-auto min-h-screen w-full flex-col bg-[#f7f7f7] overflow-x-hidden">
 
             {enrichedSession && <Header session={enrichedSession} />}
 
@@ -64,7 +64,7 @@ export default async function RootLayout({
             </main>
 
             {session && (
-              <footer className="flex flex-col gap-6 px-5 py-10 text-center border-t border-[#ededed] dark:border-[#333]">
+              <footer className="flex flex-col gap-6 px-5 py-10 text-center border-t border-[#ededed]">
                 <p className="text-neutral-400 text-sm font-normal">
                   © {new Date().getFullYear()} GestionAR Inc. Todos los derechos reservados.
                 </p>
