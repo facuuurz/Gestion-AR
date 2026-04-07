@@ -29,7 +29,7 @@ async function main() {
   console.log('🌱 Cargando datos de prueba masivos...\n');
 
   // ========== USUARIOS ==========
-  const superadminHash = await bcrypt.hash('Gestionar2026$', 10);
+  const superadminHash = await bcrypt.hash('Facu123$', 10);
   const empleadoHash = await bcrypt.hash('Empleado2026$', 10);
 
   const superadmin = await prisma.user.upsert({
@@ -37,7 +37,7 @@ async function main() {
     update: {},
     create: {
       username: 'superadmin',
-      email: 'superadmin@gestionar.com',
+      email: 'Gestionar2026DESA@outlook.com',
       name: 'Super Administrador',
       passwordHash: superadminHash,
       role: 'SUPERADMIN',
