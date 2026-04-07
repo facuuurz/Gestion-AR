@@ -84,7 +84,7 @@ export default function Header({ session }: { session: any }) {
         </div>
       </div>
 
-      <div className="flex flex-1 justify-end gap-4 sm:gap-8 items-center relative">
+      <div className="flex flex-1 justify-end gap-4 items-center relative">
         {/* HAMBURGER MENU BUTTON (MOBILE ONLY) */}
         <button
           className="md:hidden flex items-center justify-center p-2 rounded-lg text-primary dark:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-colors z-[60] relative"
@@ -104,29 +104,32 @@ export default function Header({ session }: { session: any }) {
                 key={link.href}
                 href={link.href}
                 className={`text-sm leading-normal transition-all duration-300 ease-in-out border-b-2 pb-0.5 ${isActive
-                  ? "font-bold border-black text-black dark:border-white dark:text-white"
-                  : "font-medium text-neutral-500 dark:text-neutral-400 border-transparent hover:text-black dark:hover:text-white hover:border-gray-300 dark:hover:border-neutral-600"
+                  ? "font-bold border-black text-black"
+                  : "font-medium text-neutral-500 border-transparent hover:text-black hover:border-gray-300"
                   }`}
               >
                 {link.name}
               </Link>
             );
           })}
-        </div>
 
-        {/* AVATAR & DROPDOWN */}
-        <div className="relative flex items-center gap-4 ml-4">
-
-          {/* ESTADÍSTICAS ADMIN */}
           {(session.role === "ADMIN" || session.role === "SUPERADMIN") && (
             <Link
               href="/estadisticas"
-              className="relative p-2 text-neutral-500 hover:text-black dark:text-neutral-400 dark:hover:text-white transition-colors"
-              title="Estadísticas de Negocio"
+              className={`text-sm leading-normal transition-all duration-300 ease-in-out border-b-2 pb-0.5 ${pathname === "/estadisticas"
+                ? "font-bold border-black text-black"
+                : "font-medium text-neutral-500 border-transparent hover:text-black hover:border-gray-300"
+              }`}
             >
-              <span className="material-symbols-outlined text-[24px]">query_stats</span>
+              Estadísticas
             </Link>
           )}
+        </div>
+
+        {/* AVATAR & DROPDOWN */}
+        <div className="relative flex items-center gap-4">
+
+
 
           {/* CAMPANITA ADMIN */}
           {(session.role === "ADMIN" || session.role === "SUPERADMIN") && (
