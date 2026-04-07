@@ -6,10 +6,10 @@ import { createNotification } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 
 export async function registerUser(
-  username: string, 
-  rawPass: string, 
-  email: string, 
-  name: string, 
+  username: string,
+  rawPass: string,
+  email: string,
+  name: string,
   role: string,
   dni?: string,
   cuit?: string,
@@ -20,8 +20,8 @@ export async function registerUser(
 ) {
   try {
     const session = await getSession();
-    
-    // Only ADMIN or SUPERADMIN can create users
+
+    // Only ADMIN or SUPERADMIN can create users skere
     if (!session || (session.role !== "ADMIN" && session.role !== "SUPERADMIN")) {
       return { success: false, error: "No tienes permiso para crear usuarios." };
     }
