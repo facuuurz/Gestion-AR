@@ -1,11 +1,9 @@
 "use server";
 
 import { SignJWT, jwtVerify } from "jose";
-import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import { validatePasswordStrength } from "@/lib/passwordUtils";
-
-const prisma = new PrismaClient();
+import { prisma } from "@/lib/prisma";
 
 function getSecret() {
   const secret = process.env.JWT_SECRET;

@@ -1,11 +1,9 @@
 "use server";
 
-import { PrismaClient } from "@prisma/client";
 import { hash } from "bcryptjs";
 import { getSession } from "@/lib/session";
 import { createNotification } from "@/lib/notifications";
-
-const prisma = new PrismaClient();
+import { prisma } from "@/lib/prisma";
 
 export async function registerUser(
   username: string, 

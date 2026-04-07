@@ -1,11 +1,9 @@
 "use server";
 
 import { createSession, deleteSession } from "./session";
-import { PrismaClient } from "@prisma/client";
 import { compare, hash } from "bcryptjs";
 import { redirect } from "next/navigation";
-
-const prisma = new PrismaClient();
+import { prisma } from "@/lib/prisma";
 
 export async function login(prevState: any, formData: FormData) {
   const identifier = formData.get("username") as string;
@@ -16,7 +14,7 @@ export async function login(prevState: any, formData: FormData) {
   }
 
   // Buscar por username o email
-  const user = await (prisma.user as any).findFirst({
+  const user = await prisma.user.findFirst({
     where: {
       OR: [
         { username: identifier },
@@ -37,7 +35,7 @@ export async function login(prevState: any, formData: FormData) {
   }
 
   // Actualizar lastActive
-  await (prisma.user as any).update({
+  await prisma.user.update({
     where: { id: user.id },
     data: { lastActive: new Date() },
   });
@@ -56,7 +54,7 @@ export async function logout() {
 
 export async function createInitialAdmin() {
   // Solo para entorno de desarrollo o inicialización
-  const exist = await (prisma.user as any).findFirst({
+  const exist = await prisma.user.findFirst({
     where: { role: "ADMIN" }
   });
 
@@ -66,7 +64,7 @@ export async function createInitialAdmin() {
 
   const hashedPassword = await hash("admin123", 10);
 
-  const admin = await (prisma.user as any).create({
+  const admin = await prisma.user.create({
     data: {
       username: "admin",
       email: "admin@gestionar.com",

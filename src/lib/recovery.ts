@@ -1,10 +1,8 @@
 "use server";
 
-import { PrismaClient } from "@prisma/client";
 import nodemailer from "nodemailer";
 import { generateResetToken } from "@/lib/resetPassword";
-
-const prisma = new PrismaClient();
+import { prisma } from "@/lib/prisma";
 
 function createTransporter() {
   return nodemailer.createTransport({

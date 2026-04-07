@@ -1,13 +1,11 @@
 "use server";
 
-import { PrismaClient } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import bcrypt from "bcryptjs";
 import { deleteSession, getSession } from "@/lib/session";
 import { validatePasswordStrength } from "@/lib/passwordUtils";
 import { createNotification } from "@/lib/notifications";
-
-const prisma = new PrismaClient();
+import { prisma } from "@/lib/prisma";
 
 export async function updateProfilePicture(userId: number, base64Image: string) {
   try {

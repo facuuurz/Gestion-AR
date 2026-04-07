@@ -1,16 +1,14 @@
 import { getSession } from "@/lib/session";
-import { PrismaClient } from "@prisma/client";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, User, Key, ShoppingCart, Calendar, Mail, Building, Clock, ShieldCheck, Phone, MapPin, Hash, CreditCard } from "lucide-react";
+import { prisma } from "@/lib/prisma";
 
 // For Next.js 14 params are synchronous but in recent versions it can be a Promise
 // So we use standard Next.js 14 Page props or modern ones
 interface PageProps {
   params: Promise<{ id: string }>;
 }
-
-const prisma = new PrismaClient();
 
 export default async function EmpleadoDetallePage({ params }: PageProps) {
   const session = await getSession();

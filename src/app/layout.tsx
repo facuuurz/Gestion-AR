@@ -4,14 +4,12 @@ import Header from "@/components/Header/Header";
 import ChatBot from "@/components/ChatBot/ChatBot";
 import { getSession } from "@/lib/session";
 import { Plus_Jakarta_Sans, Geist } from "next/font/google";
-import { PrismaClient } from "@prisma/client";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { Toaster } from "react-hot-toast";
 import { cn } from "@/lib/utils";
+import { prisma } from "@/lib/prisma";
 
 const geist = Geist({subsets:['latin'],variable:'--font-sans'});
-
-const prisma = new PrismaClient();
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],

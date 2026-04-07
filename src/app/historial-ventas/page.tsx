@@ -1,9 +1,7 @@
 import { obtenerHistorialVentas } from "@/actions/ventas";
 import HistorialVentas from "@/components/Historial/HistorialVentas";
 import { getSession } from "@/lib/session";
-import { PrismaClient } from "@prisma/client";
-
-const prisma = new PrismaClient();
+import { prisma } from "@/lib/prisma";
 
 export default async function HistorialPage({ searchParams }: { searchParams: Promise<{ empleado?: string }> }) {
   const session = await getSession();

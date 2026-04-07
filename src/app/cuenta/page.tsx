@@ -1,11 +1,9 @@
 import { getSession } from "@/lib/session";
-import { PrismaClient } from "@prisma/client";
 import { redirect } from "next/navigation";
 import { Shield, User, Building, Phone, MapPin, Mail, Calendar, UserCheck, CreditCard, Hash, Pencil } from "lucide-react";
 import Link from "next/link";
 import ProfilePicture from "./ProfilePicture";
-
-const prisma = new PrismaClient();
+import { prisma } from "@/lib/prisma";
 
 export const metadata = {
   title: "Mi Cuenta | GestionAR",

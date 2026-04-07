@@ -1,9 +1,7 @@
 import { getSession } from "@/lib/session";
-import { PrismaClient } from "@prisma/client";
 import { redirect } from "next/navigation";
 import EditUserForm from "./EditUserForm";
-
-const prisma = new PrismaClient();
+import { prisma } from "@/lib/prisma";
 
 export const metadata = {
   title: "Editar Usuario | GestionAR",

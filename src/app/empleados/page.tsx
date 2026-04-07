@@ -1,11 +1,9 @@
 import { getSession } from "@/lib/session";
-import { PrismaClient } from "@prisma/client";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { Users, Plus } from "lucide-react";
 import EmployeeListClient from "./EmployeeListClient";
-
-const prisma = new PrismaClient();
+import { prisma } from "@/lib/prisma";
 
 export const metadata = {
   title: "Gestión de Empleados | GestionAR",
