@@ -30,7 +30,19 @@ export async function submitRecovery(email: string) {
 
     // Generar link secreto de reseteo (válido 24h)
     const resetToken = await generateResetToken(user.email);
-    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL ?? "http://localhost:3000";
+    
+    // Autodetectar URL: Primero intentamos la variable de entorno, si no existe probamos las variables automáticas de Vercel, y por último localhost.
+    let baseUrl = process.env.NEXT_PUBLIC_BASE_URL;
+    if (!baseUrl) {
+      if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+        baseUrl = `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`;
+      } else if (process.env.VERCEL_URL) {
+        baseUrl = `https://${process.env.VERCEL_URL}`;
+      } else {
+        baseUrl = "http://localhost:3000";
+      }
+    }
+    
     const resetUrl = `${baseUrl}/reset-password?token=${resetToken}`;
 
     // --------------------------------------------------
