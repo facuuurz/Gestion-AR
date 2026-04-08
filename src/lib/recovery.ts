@@ -39,10 +39,15 @@ export async function submitRecovery(email: string) {
       } else if (process.env.VERCEL_URL) {
         baseUrl = `https://${process.env.VERCEL_URL}`;
       } else {
-        baseUrl = "http://localhost:3000";
+        baseUrl = "https://gestionar.vercel.app"; // Forzado a producción como última opción
       }
     }
     
+    // Si todavía por alguna razón tiene string de localhost y NO estamos corriendo en entorno local de desarrollo (npm run dev), lo pisamos.
+    if (process.env.NODE_ENV === "production" && baseUrl.includes("localhost")) {
+      baseUrl = "https://gestionar.vercel.app";
+    }
+
     const resetUrl = `${baseUrl}/reset-password?token=${resetToken}`;
 
     // --------------------------------------------------
