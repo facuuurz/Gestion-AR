@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, UserCog, ShieldCheck, User, Eye, EyeOff } from "lucide-react";
+import { ArrowLeft, UserCog, ShieldCheck, User, Eye, EyeOff, ShieldAlert } from "lucide-react";
 import { updateUser } from "@/actions/usuarios";
 import { toast } from "react-hot-toast";
 
@@ -37,6 +37,7 @@ export default function EditUserForm({ userToEdit, currentUserRole, currentUserI
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const [showDemoModal, setShowDemoModal] = useState(false);
 
   const isSuperadminTarget = userToEdit.role === "SUPERADMIN";
 
@@ -63,6 +64,12 @@ export default function EditUserForm({ userToEdit, currentUserRole, currentUserI
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
+    // ── DEMO MODE: bloquear cambios sobre el SuperAdmin ──────────────────
+    if (isSuperadminTarget) {
+      e.preventDefault();
+      setShowDemoModal(true);
+      return;
+    }
     e.preventDefault();
     setError("");
     const newErrors: Record<string, string> = {};
@@ -170,6 +177,45 @@ export default function EditUserForm({ userToEdit, currentUserRole, currentUserI
 
   return (
     <div className="px-4 sm:px-10 md:px-20 lg:px-40 flex flex-1 justify-center py-8">
+
+      {/* ── Modal: Versión Demo ─────────────────────────────────────────── */}
+      {showDemoModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style={{ backgroundColor: "rgba(0,0,0,0.5)", backdropFilter: "blur(4px)" }}
+          onClick={() => setShowDemoModal(false)}
+        >
+          <div
+            className="relative bg-white dark:bg-[#1a1a1a] border border-[#ededed] dark:border-[#333] rounded-2xl shadow-2xl max-w-md w-full p-8 flex flex-col items-center gap-4 animate-in fade-in zoom-in-95 duration-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Ícono */}
+            <div className="w-16 h-16 rounded-full bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center">
+              <ShieldAlert className="w-8 h-8 text-amber-500" />
+            </div>
+
+            {/* Título */}
+            <h2 className="text-xl font-bold text-gray-900 dark:text-white text-center">
+              Versión de prueba
+            </h2>
+
+            {/* Mensaje */}
+            <p className="text-sm text-gray-600 dark:text-gray-400 text-center leading-relaxed">
+              Esta es una <span className="font-semibold text-gray-900 dark:text-white">versión de prueba</span> de{" "}
+              <span className="font-semibold text-indigo-600 dark:text-indigo-400">GestionAR</span>. No podés cambiar
+              los datos del usuario <span className="font-semibold text-red-500">Super Admin</span>.
+            </p>
+
+            {/* Botón cerrar */}
+            <button
+              onClick={() => setShowDemoModal(false)}
+              className="mt-2 w-full py-3 rounded-xl font-bold text-sm bg-black dark:bg-white text-white dark:text-black hover:opacity-90 transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]"
+            >
+              Entendido
+            </button>
+          </div>
+        </div>
+      )}
       <div className="layout-content-container flex flex-col w-full max-w-3xl animate-in fade-in slide-in-from-bottom-4 duration-500">
 
         <div className="flex flex-col gap-6 pb-6 border-b border-[#ededed] dark:border-[#333] mb-8">
