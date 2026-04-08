@@ -88,19 +88,19 @@ export default function ChatBot() {
             <div ref={messagesEndRef} />
           </div>
 
-          <form onSubmit={handleSubmit} className="p-3 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 shrink-0">
+          <form onSubmit={handleSubmit} className="p-3 bg-black border-t border-black shrink-0">
             <div className="relative flex items-center">
               <input
                 value={input}
                 onChange={handleInputChange}
-                className="w-full bg-slate-100 dark:bg-slate-800 border-none rounded-full pl-4 pr-12 py-3 text-sm text-slate-900 dark:text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-shadow"
+                className="w-full bg-white/10 border border-white/20 rounded-full pl-4 pr-12 py-3 text-sm text-white placeholder:text-white/50 focus:outline-none focus:ring-2 focus:ring-white/40 transition-shadow"
                 placeholder="Escribe tu consulta aquí..."
                 disabled={isLoading}
               />
               <button 
                 type="submit" 
                 disabled={isLoading || !input.trim()}
-                className="absolute right-1.5 p-2 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 dark:disabled:bg-slate-700 disabled:cursor-not-allowed text-white rounded-full flex items-center justify-center transition-colors"
+                className="absolute right-1.5 p-2 bg-white hover:bg-gray-200 disabled:bg-white/20 disabled:cursor-not-allowed text-black disabled:text-white/50 rounded-full flex items-center justify-center transition-all duration-200 hover:scale-105 active:scale-95"
               >
                 <span className="material-symbols-outlined text-[18px]">send</span>
               </button>

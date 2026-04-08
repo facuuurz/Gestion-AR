@@ -97,20 +97,20 @@ export async function POST(req: Request) {
         buscarProveedores: tool({
           description: 'Lista o busca proveedores registrados.',
           parameters: z.object({
-             busqueda: z.string().optional().describe('Buscar proveedor por razón social, teléfono o email.'),
-             soloActivos: z.boolean().optional().describe('Traer solo proveedores activos (true) o inactivos (false).')
+            busqueda: z.string().optional().describe('Buscar proveedor por razón social, teléfono o email.'),
+            soloActivos: z.boolean().optional().describe('Traer solo proveedores activos (true) o inactivos (false).')
           }),
           execute: async ({ busqueda, soloActivos }) => {
             const whereClause: any = {};
             if (busqueda) {
-               whereClause.OR = [
-                 { razonSocial: { contains: busqueda, mode: 'insensitive' as const } },
-                 { telefono: { contains: busqueda } },
-                 { email: { contains: busqueda, mode: 'insensitive' as const } }
-               ];
+              whereClause.OR = [
+                { razonSocial: { contains: busqueda, mode: 'insensitive' as const } },
+                { telefono: { contains: busqueda } },
+                { email: { contains: busqueda, mode: 'insensitive' as const } }
+              ];
             }
             if (soloActivos !== undefined) {
-               whereClause.activo = soloActivos;
+              whereClause.activo = soloActivos;
             }
             const resultados = await prisma.proveedor.findMany({
               where: whereClause,
@@ -153,30 +153,30 @@ export async function POST(req: Request) {
         buscarPromociones: tool({
           description: 'Busca promociones en la base de datos.',
           parameters: z.object({
-             activas: z.boolean().optional().describe('Filtrar solo promociones activas actuales.')
+            activas: z.boolean().optional().describe('Filtrar solo promociones activas actuales.')
           }),
           execute: async ({ activas }) => {
-             const hoy = new Date();
-             await prisma.promocion.updateMany({
-               where: {
-                 activo: true,
-                 fechaFin: { lt: hoy }
-               },
-               data: { activo: false }
-             });
+            const hoy = new Date();
+            await prisma.promocion.updateMany({
+              where: {
+                activo: true,
+                fechaFin: { lt: hoy }
+              },
+              data: { activo: false }
+            });
 
-             const whereClause: any = {};
-             if (activas) {
-                whereClause.activo = true;
-                whereClause.fechaInicio = { lte: hoy };
-                whereClause.fechaFin = { gte: hoy };
-             }
-             const resultados = await prisma.promocion.findMany({
-                where: whereClause,
-                take: 10,
-                select: { nombre: true, descripcion: true, precio: true, fechaInicio: true, fechaFin: true, activo: true }
-             });
-             return { resultados };
+            const whereClause: any = {};
+            if (activas) {
+              whereClause.activo = true;
+              whereClause.fechaInicio = { lte: hoy };
+              whereClause.fechaFin = { gte: hoy };
+            }
+            const resultados = await prisma.promocion.findMany({
+              where: whereClause,
+              take: 10,
+              select: { nombre: true, descripcion: true, precio: true, fechaInicio: true, fechaFin: true, activo: true }
+            });
+            return { resultados };
           }
         }),
         contarRegistros: tool({
@@ -186,9 +186,9 @@ export async function POST(req: Request) {
           }),
           execute: async ({ tabla }) => {
             let total = 0;
-            if (tabla === 'productos')   total = await prisma.producto.count();
-            if (tabla === 'ventas')      total = await prisma.venta.count();
-            if (tabla === 'clientes')    total = await prisma.cuenta_corriente.count();
+            if (tabla === 'productos') total = await prisma.producto.count();
+            if (tabla === 'ventas') total = await prisma.venta.count();
+            if (tabla === 'clientes') total = await prisma.cuenta_corriente.count();
             if (tabla === 'proveedores') total = await prisma.proveedor.count();
             if (tabla === 'promociones') total = await prisma.promocion.count();
             return { tabla, total };
