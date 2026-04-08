@@ -8,11 +8,20 @@ export const metadata = {
 };
 
 export default async function ResetPasswordPage({
-  params,
+  searchParams,
 }: {
-  params: { token: string };
+  searchParams: { token?: string };
 }) {
-  const { token } = await params;
+  const { token } = await searchParams;
+
+  if (!token) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-screen bg-gray-50">
+        <h1 className="text-2xl font-bold text-gray-900 mb-2">Enlace inválido</h1>
+        <p className="text-gray-500">No se encontró el token de recuperación en el enlace.</p>
+      </div>
+    );
+  }
 
   return (
     <BeamsBackground className="font-sans antialiased text-gray-900">

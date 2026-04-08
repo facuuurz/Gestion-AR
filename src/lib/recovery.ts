@@ -31,7 +31,7 @@ export async function submitRecovery(email: string) {
     // Generar link secreto de reseteo (válido 24h)
     const resetToken = await generateResetToken(user.email);
     const baseUrl = process.env.NEXT_PUBLIC_BASE_URL ?? "http://localhost:3000";
-    const resetUrl = `${baseUrl}/reset-password/${resetToken}`;
+    const resetUrl = `${baseUrl}/reset-password?token=${resetToken}`;
 
     // --------------------------------------------------
     // Texto plano: formato clave=valor para que n8n pueda
