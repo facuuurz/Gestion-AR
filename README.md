@@ -72,7 +72,7 @@ cd gestionar
 
 npm install
 
-(Requiere Node.js 22 o superior)
+(Requiere Node.js 22 o 24)
 
 
 - Configurar Variables de Entorno: Crea un archivo .env en la raíz del proyecto. Necesitarás tu cadena de conexión de Neon Console:
