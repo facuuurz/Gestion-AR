@@ -4,5 +4,10 @@
       "path": "/api/cron/reset-db",
       "schedule": "0 0 * * *"
     }
-  ]
+  ],
+  "functions": {
+    "src/app/api/chat/route.ts": {
+      "supportsCancellation": true
+    }
+  }
 }

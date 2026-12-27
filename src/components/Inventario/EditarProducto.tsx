@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { actualizarProducto, State } from "@/actions/productos";
 import AgregarTipoModal from "@/components/Inventario/AgregarTipoModal/AgregarTipoModal"; 
+import AgregarProveedorModal, { type ProveedorOpcion } from "@/components/Inventario/AgregarProveedorModal/AgregarProveedorModal";
 import InputConIcono from "@/components/Inventario/ui/InputConIcono";
 import TextareaConContador from "@/components/Inventario/ui/TextareaConContador";
 import ToggleSwitch from "@/components/Inventario/ui/ToggleSwitch";
@@ -62,6 +63,7 @@ export default function EditProductForm({ producto, categorias: categoriasInicia
   const [selectedProveedor, setSelectedProveedor] = useState(initialProveedor);
   const [isProvDropdownOpen, setIsProvDropdownOpen] = useState(false);
   const provDropdownRef = useRef<HTMLDivElement>(null);
+  const [isProvModalOpen, setIsProvModalOpen] = useState(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -124,6 +126,20 @@ export default function EditProductForm({ producto, categorias: categoriasInicia
     p.codigo.toLowerCase().includes(searchProveedor.toLowerCase()) || 
     p.razonSocial.toLowerCase().includes(searchProveedor.toLowerCase())
   );
+
+  const handleCloseProvModal = (nuevo?: ProveedorOpcion) => {
+    setIsProvModalOpen(false);
+    if (nuevo) {
+      setProveedores((prev) => [...prev, nuevo]);
+      setSelectedProveedor(nuevo.codigo);
+      setSearchProveedor(nuevo.codigo);
+    }
+  };
+
+  // Al crear el proveedor que faltaba, el aviso de "no existe" deja de tener sentido.
+  const proveedorResuelto = proveedores.some((p) => p.codigo === selectedProveedor);
+  const errorProveedor = proveedorResuelto ? undefined : state.errors?.proveedor?.[0];
+  const soloFallabaProveedor = Object.keys(state.errors ?? {}).join() === "proveedor";
 
   const handleSelectOption = (valor: string) => {
     setSelectedTipo(valor);
@@ -264,7 +280,7 @@ export default function EditProductForm({ producto, categorias: categoriasInicia
                   <input
                     type="text"
                     placeholder="Buscar o ingresar REF-000..."
-                    className={`flex w-full rounded-lg border ${state.errors?.proveedor ? 'border-red-500' : 'border-[#cfd7e7] dark:border-[#4a5568]'} bg-[#f8f9fc] dark:bg-[#2d3748] text-[#0d121b] dark:text-white h-12 pl-12 pr-10 text-sm font-medium outline-none focus:ring-2 focus:ring-black/20 cursor-text`}
+                    className={`flex w-full rounded-lg border ${errorProveedor ? 'border-red-500' : 'border-[#cfd7e7] dark:border-[#4a5568]'} bg-[#f8f9fc] dark:bg-[#2d3748] text-[#0d121b] dark:text-white h-12 pl-12 pr-10 text-sm font-medium outline-none focus:ring-2 focus:ring-black/20 cursor-text`}
                     value={searchProveedor}
                     onChange={(e) => {
                       setSearchProveedor(e.target.value);
@@ -296,11 +312,19 @@ export default function EditProductForm({ producto, categorias: categoriasInicia
                     </div>
                   )}
                 </div>
+                <button
+                  type="button"
+                  onClick={() => { setIsProvDropdownOpen(false); setIsProvModalOpen(true); }}
+                  aria-label="Agregar proveedor"
+                  className="hover:cursor-pointer flex items-center justify-center shrink-0 h-12 px-4 rounded-lg border border-[#cfd7e7] bg-[#f8f9fc] hover:bg-gray-100 font-bold text-sm transition-all duration-300 hover:scale-105 active:scale-95 shadow-sm hover:shadow-md dark:border-[#4a5568] dark:bg-[#2d3748] dark:hover:bg-[#4a5568] dark:text-white"
+                >
+                  <span className="material-symbols-outlined text-[20px] mr-2">add</span>Agregar
+                </button>
               </div>
-              {state.errors?.proveedor && (
+              {errorProveedor && (
                   <p className="text-red-500 text-xs mt-1 font-medium ml-1 flex items-center gap-1">
                       <span className="material-symbols-outlined text-[14px]">error</span>
-                      {state.errors.proveedor[0]}
+                      {errorProveedor}
                   </p>
               )}
           </div>
@@ -402,7 +426,7 @@ export default function EditProductForm({ producto, categorias: categoriasInicia
         </div>
 
         <div className="flex flex-col items-end gap-2">
-            {state.message && (
+            {state.message && !(soloFallabaProveedor && proveedorResuelto) && (
                <div className="text-red-600 bg-red-50 border border-red-200 px-3 py-2 rounded-md text-sm w-full text-center">{state.message}</div>
             )}
             <div className="flex flex-col-reverse md:flex-row items-center justify-end gap-4 w-full">
@@ -419,6 +443,9 @@ export default function EditProductForm({ producto, categorias: categoriasInicia
       </form>
       
       <AgregarTipoModal isOpen={isModalOpen} onClose={handleCloseModal} />
+      {isProvModalOpen && (
+        <AgregarProveedorModal codigoInicial={proveedorResuelto || searchProveedor === producto.proveedor ? "" : searchProveedor} onClose={handleCloseProvModal} />
+      )}
     </>
   );
 }

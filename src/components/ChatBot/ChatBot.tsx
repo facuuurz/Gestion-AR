@@ -1,113 +1,53 @@
 "use client";
 
-import { useChat } from "@ai-sdk/react";
-import { useState, useRef, useEffect } from "react";
-import { usePathname } from "next/navigation";
-import ReactMarkdown from "react-markdown";
+import dynamic from "next/dynamic";
+import { useRef, useState } from "react";
 
-export default function ChatBot() {
-  const pathname = usePathname();
-  const [isOpen, setIsOpen] = useState(false);
-  
-  const { messages, input, handleInputChange, handleSubmit, isLoading } = useChat({
-    api: "/api/chat",
-  });
-  
-  const messagesEndRef = useRef<HTMLDivElement>(null);
-  const [isMounted, setIsMounted] = useState(false);
+const cargarPanel = () => import("./PanelChat");
 
-  useEffect(() => {
-    setIsMounted(true);
-  }, []);
+// El chat (SDK de IA + Markdown) pesa bastante, así que se descarga recién cuando se usa.
+const PanelChat = dynamic(cargarPanel, {
+  ssr: false,
+  loading: () => (
+    <div className="fixed bottom-24 right-4 sm:right-6 z-50 rounded-2xl bg-black px-5 py-4 text-sm text-white shadow-2xl">
+      Abriendo el asistente…
+    </div>
+  ),
+});
 
-  useEffect(() => {
-    if (isOpen) {
-      setTimeout(() => {
-        messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-      }, 50);
-    }
-  }, [messages, isOpen]);
+export default function ChatBot({ esAdmin }: { esAdmin: boolean }) {
+  const [abierto, setAbierto] = useState(false);
+  // Una vez abierto queda montado: al cerrarlo no se pierde la conversación.
+  const [montado, setMontado] = useState(false);
+  const botonRef = useRef<HTMLButtonElement>(null);
 
-  if (!isMounted) return null;
-  if (pathname === '/login') return null;
+  const alternar = () => {
+    setMontado(true);
+    setAbierto((estaba) => !estaba);
+  };
+
+  const cerrar = () => {
+    setAbierto(false);
+    botonRef.current?.focus();
+  };
 
   return (
     <>
       <button
-        onClick={() => setIsOpen(!isOpen)}
-        className="fixed bottom-6 right-6 w-14 h-14 bg-black hover:bg-slate-800 text-white dark:bg-white dark:hover:bg-slate-200 dark:text-black rounded-full flex items-center justify-center shadow-lg transition-transform hover:scale-105 active:scale-95 z-50"
+        ref={botonRef}
+        type="button"
+        onClick={alternar}
+        onPointerEnter={() => void cargarPanel()}
+        aria-label={abierto ? "Cerrar asistente" : "Abrir asistente"}
+        aria-expanded={abierto}
+        className="fixed bottom-6 right-4 sm:right-6 w-14 h-14 bg-black hover:bg-slate-800 text-white dark:bg-white dark:hover:bg-slate-200 dark:text-black rounded-full flex items-center justify-center shadow-lg transition-transform hover:scale-105 active:scale-95 z-50"
       >
-        <span className="material-symbols-outlined text-2xl">
-          {isOpen ? "close" : "chat"}
+        <span className="material-symbols-outlined text-2xl" aria-hidden="true">
+          {abierto ? "close" : "chat"}
         </span>
       </button>
 
-      {isOpen && (
-        <div className="fixed bottom-24 right-6 w-[350px] h-[500px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl flex flex-col overflow-hidden z-50 transition-all font-display">
-          
-          <div className="bg-black p-4 flex items-center justify-between text-white shrink-0">
-            <div className="flex items-center gap-2">
-              <img src="/icon.png" alt="GestionAR Logo" className="w-6 h-6 object-contain" />
-              <h3 className="font-bold">Asistente GestionAR</h3>
-            </div>
-            <button onClick={() => setIsOpen(false)} className="hover:text-indigo-200 transition-colors flex items-center justify-center">
-              <span className="material-symbols-outlined text-xl">close</span>
-            </button>
-          </div>
-
-          <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-50 dark:bg-slate-950 custom-scrollbar">
-            {messages.length === 0 ? (
-              <div className="h-full flex flex-col items-center justify-center text-slate-400 dark:text-slate-500 text-center space-y-2">
-                <span className="material-symbols-outlined text-4xl">forum</span>
-                <p className="text-sm">¡Hola! Soy tu asistente. ¿En qué puedo ayudarte hoy?</p>
-              </div>
-            ) : (
-              messages.filter(m => m.content.trim().length > 0).map(m => (
-                <div key={m.id} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                  <div className={`max-w-[85%] rounded-2xl px-4 py-2 ${
-                    m.role === 'user' 
-                      ? 'bg-black text-white dark:bg-white dark:text-black rounded-tr-sm' 
-                      : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 rounded-tl-sm shadow-sm'
-                  }`}>
-                    <div className="text-sm leading-relaxed prose prose-sm prose-invert max-w-none">
-                      <ReactMarkdown>{m.content}</ReactMarkdown>
-                    </div>
-                  </div>
-                </div>
-              ))
-            )}
-            {isLoading && (
-               <div className="flex justify-start">
-                 <div className="max-w-[85%] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl rounded-tl-sm px-4 py-3 shadow-sm flex items-center gap-1.5">
-                   <div className="w-2 h-2 rounded-full bg-slate-400 animate-bounce"></div>
-                   <div className="w-2 h-2 rounded-full bg-slate-400 animate-bounce" style={{ animationDelay: "0.15s" }}></div>
-                   <div className="w-2 h-2 rounded-full bg-slate-400 animate-bounce" style={{ animationDelay: "0.3s" }}></div>
-                 </div>
-               </div>
-            )}
-            <div ref={messagesEndRef} />
-          </div>
-
-          <form onSubmit={handleSubmit} className="p-3 bg-black border-t border-black shrink-0">
-            <div className="relative flex items-center">
-              <input
-                value={input}
-                onChange={handleInputChange}
-                className="w-full bg-white/10 border border-white/20 rounded-full pl-4 pr-12 py-3 text-sm text-white placeholder:text-white/50 focus:outline-none focus:ring-2 focus:ring-white/40 transition-shadow"
-                placeholder="Escribe tu consulta aquí..."
-                disabled={isLoading}
-              />
-              <button 
-                type="submit" 
-                disabled={isLoading || !input.trim()}
-                className="absolute right-1.5 p-2 bg-white hover:bg-gray-200 disabled:bg-white/20 disabled:cursor-not-allowed text-black disabled:text-white/50 rounded-full flex items-center justify-center transition-all duration-200 hover:scale-105 active:scale-95"
-              >
-                <span className="material-symbols-outlined text-[18px]">send</span>
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      {montado && <PanelChat abierto={abierto} esAdmin={esAdmin} onCerrar={cerrar} />}
     </>
   );
 }
