@@ -71,7 +71,10 @@ export default async function RootLayout({
               </footer>
             )}
             
-            <ChatBot />
+            {session && (
+              // El key descarta la conversación si cambia el usuario en el mismo navegador.
+              <ChatBot key={session.userId} esAdmin={session.role === "ADMIN" || session.role === "SUPERADMIN"} />
+            )}
             <Toaster position="bottom-left" />
           </div>
         </ThemeProvider>

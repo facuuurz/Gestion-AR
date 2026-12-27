@@ -72,12 +72,27 @@ cd gestionar
 
 npm install
 
+(Requiere Node.js 22 o superior)
+
 
 - Configurar Variables de Entorno: Crea un archivo .env en la raíz del proyecto. Necesitarás tu cadena de conexión de Neon Console:
  
 # Obtén esto en tu Dashboard de Neon:
 
 DATABASE_URL="postgres://usuario:password@ep-tu-endpoint.us-east-2.aws.neon.tech/neondb?sslmode=require"
+
+# Clave de sesión (inventá una larga y al azar):
+
+JWT_SECRET_KEY="..."
+
+# Asistente con IA. La clave se crea gratis en https://aistudio.google.com/apikey
+
+GOOGLE_GENERATIVE_AI_API_KEY="..."
+
+# Opcionales: qué modelos de Gemini usa el asistente (principal y respaldo)
+
+GEMINI_MODEL="gemini-3.5-flash-lite"
+GEMINI_MODEL_RESPALDO="gemini-3.8-flash"
 
 
 - Sincronizar la Base de Datos (Prisma): Esto aplicará el esquema a tu base de datos en Neon y generará el cliente.
