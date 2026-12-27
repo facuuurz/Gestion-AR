@@ -4,7 +4,7 @@ import { getSession, updateSession } from "./lib/session";
 
 // Rutas protegidas que requieren sesión
 // Empleados y Admin tienen acceso
-const protectedRoutes = ["/", "/inventario", "/ventas", "/promociones", "/cuentas-corrientes", "/proveedores", "/panel", "/manual"];
+const protectedRoutes = ["/", "/inventario", "/ventas", "/promociones", "/cuentas-corrientes", "/proveedores", "/panel", "/manual", "/estadisticas", "/historial-ventas"];
 
 // Rutas exclusivamente para Administradores
 const adminRoutes = ["/empleados"];
