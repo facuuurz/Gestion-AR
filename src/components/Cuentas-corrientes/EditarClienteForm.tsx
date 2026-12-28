@@ -3,6 +3,7 @@
 import { useActionState, useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { toast } from "react-hot-toast";
 import { State } from "@/actions/cuentas-corrientes";
 // 1. Importar el Modal
 import EliminarClienteModal from "@/components/Cuentas-corrientes/Modal/EliminarClienteModal";
@@ -52,7 +53,7 @@ export default function EditarClienteForm({ cliente, actualizarAction, eliminarA
         console.error("Error al eliminar:", error);
         setIsDeleting(false);
         setShowDeleteModal(false);
-        alert("Ocurrió un error al intentar eliminar el cliente.");
+        toast.error("Ocurrió un error al intentar eliminar el cliente.");
     }
   };
 
@@ -73,7 +74,7 @@ export default function EditarClienteForm({ cliente, actualizarAction, eliminarA
               <input 
                 required
                 name="nombre"
-                defaultValue={cliente.nombre}
+                defaultValue={state.payload?.nombre ?? cliente.nombre ?? ""}
                 className="w-full h-12 pl-14 pr-4 rounded-lg border border-[#dbdfe6] dark:border-gray-600 bg-white dark:bg-gray-800 text-[#111318] dark:text-white placeholder-[#9ca3af] focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition-all" 
                 type="text"
               />
@@ -90,7 +91,7 @@ export default function EditarClienteForm({ cliente, actualizarAction, eliminarA
               </div>
               <input 
                 name="cuit"
-                defaultValue={cliente.cuit || ""}
+                defaultValue={state.payload?.cuit ?? cliente.cuit ?? ""}
                 className={`w-full h-12 pl-14 pr-4 rounded-lg border bg-white dark:bg-gray-800 text-[#111318] dark:text-white placeholder-[#9ca3af] focus:outline-none transition-all
                   ${state.errors?.cuit 
                     ? 'border-red-500 focus:ring-2 focus:ring-red-500/20' 
@@ -115,7 +116,7 @@ export default function EditarClienteForm({ cliente, actualizarAction, eliminarA
               </div>
               <input 
                 name="direccion"
-                defaultValue={cliente.direccion || ""}
+                defaultValue={state.payload?.direccion ?? cliente.direccion ?? ""}
                 className="w-full h-12 pl-14 pr-4 rounded-lg border border-[#dbdfe6] dark:border-gray-600 bg-white dark:bg-gray-800 text-[#111318] dark:text-white placeholder-[#9ca3af] focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition-all" 
                 type="text"
               />
@@ -131,7 +132,7 @@ export default function EditarClienteForm({ cliente, actualizarAction, eliminarA
               </div>
               <input 
                 name="ciudad"
-                defaultValue={cliente.ciudad || ""}
+                defaultValue={state.payload?.ciudad ?? cliente.ciudad ?? ""}
                 placeholder="Ej: Paraná"
                 className="w-full h-12 pl-14 pr-4 rounded-lg border border-[#dbdfe6] dark:border-gray-600 bg-white dark:bg-gray-800 text-[#111318] dark:text-white placeholder-[#9ca3af] focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition-all" 
                 type="text"
@@ -148,7 +149,7 @@ export default function EditarClienteForm({ cliente, actualizarAction, eliminarA
               </div>
               <input 
                 name="telefono"
-                defaultValue={cliente.telefono || ""}
+                defaultValue={state.payload?.telefono ?? cliente.telefono ?? ""}
                 className="w-full h-12 pl-14 pr-4 rounded-lg border border-[#dbdfe6] dark:border-gray-600 bg-white dark:bg-gray-800 text-[#111318] dark:text-white placeholder-[#9ca3af] focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition-all" 
                 type="tel"
               />
@@ -165,7 +166,7 @@ export default function EditarClienteForm({ cliente, actualizarAction, eliminarA
               </div>
               <input 
                 name="email"
-                defaultValue={cliente.email || ""}
+                defaultValue={state.payload?.email ?? cliente.email ?? ""}
                 className="w-full h-12 pl-14 pr-4 rounded-lg border border-[#dbdfe6] dark:border-gray-600 bg-white dark:bg-gray-800 text-[#111318] dark:text-white placeholder-[#9ca3af] focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none transition-all" 
                 type="email"
               />
@@ -181,7 +182,7 @@ export default function EditarClienteForm({ cliente, actualizarAction, eliminarA
           <button
             type="button" 
             onClick={handleDeleteClick}
-            disabled={isPending || isDeleting}
+            disabled={isPending || isDeleting || state.success}
             className="w-full md:w-auto h-10 px-4 rounded-lg bg-red-600 text-white font-bold text-sm shadow-sm transition-all duration-300 hover:scale-105 active:scale-95 hover:shadow-md hover:bg-red-700 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
           >
             <span className="material-symbols-outlined text-[18px]">delete</span>
@@ -198,7 +199,7 @@ export default function EditarClienteForm({ cliente, actualizarAction, eliminarA
 
             <button
               type="submit"
-              disabled={isPending || isDeleting}
+              disabled={isPending || isDeleting || state.success}
               className={`hover:cursor-pointer w-full md:w-auto h-10 px-4 rounded-lg text-sm font-bold text-white flex items-center justify-center gap-2 transition-all duration-300 hover:scale-105 active:scale-95 shadow-sm hover:shadow-md
               ${(isPending || isDeleting) ? 'bg-neutral-500 cursor-not-allowed' : 'bg-neutral-800 hover:bg-black dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-200'}`}
             >

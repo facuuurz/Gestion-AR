@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "react-hot-toast";
 import { useState, useMemo } from "react";
 
 interface Movimiento {
@@ -54,7 +55,7 @@ export default function HistorialCliente({ movimientos, cliente }: Props) {
   // 2. Lógica para generar y descargar Factura/Resumen .TXT
   const descargarResumen = () => {
     if (movimientosFiltrados.length === 0) {
-      alert("No hay movimientos para generar el resumen en este período.");
+      toast.error("No hay movimientos para generar el resumen en este período.");
       return;
     }
 
@@ -150,7 +151,7 @@ export default function HistorialCliente({ movimientos, cliente }: Props) {
       {/* TABLA DE DATOS */}
       <div className="bg-white dark:bg-[#1a2632] rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden flex flex-col h-full">
         <div className="overflow-x-auto flex-1 custom-scrollbar">
-          <table className="w-full text-sm text-left relative border-collapse">
+          <table className="tabla-movil w-full text-sm text-left relative border-collapse">
             <thead className="bg-slate-50 dark:bg-slate-800/90 border-b border-slate-200 dark:border-slate-700">
               <tr>
                 <th className="px-6 py-4 font-semibold text-slate-900 dark:text-white whitespace-nowrap w-3.75">Fecha</th>
@@ -174,13 +175,13 @@ export default function HistorialCliente({ movimientos, cliente }: Props) {
                   const isCredito = mov.tipo === "CREDITO";
                   return (
                     <tr key={mov.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors">
-                      <td className="px-6 py-4 text-slate-600 dark:text-slate-300 whitespace-nowrap capitalize">
+                      <td data-label="Fecha" className="px-6 py-4 text-slate-600 dark:text-slate-300 whitespace-nowrap capitalize">
                         {formatDate(mov.fecha)}
                       </td>
-                      <td className="px-6 py-4 text-slate-900 dark:text-white font-medium">
+                      <td data-titulo className="px-6 py-4 text-slate-900 dark:text-white font-medium">
                         {mov.descripcion}
                       </td>
-                      <td className="px-6 py-4">
+                      <td data-label="Tipo" className="px-6 py-4">
                         {isCredito ? (
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-green-100 text-green-700 dark:bg-green-500/20 dark:text-green-400">
                             <span className="material-symbols-outlined text-[14px]">arrow_downward</span>
@@ -193,7 +194,7 @@ export default function HistorialCliente({ movimientos, cliente }: Props) {
                           </span>
                         )}
                       </td>
-                      <td className={`px-6 py-4 font-bold text-right ${isCredito ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
+                      <td data-label="Monto" className={`px-6 py-4 font-bold text-right ${isCredito ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}>
                         {isCredito ? "+" : "-"}{formatMoney(mov.monto)}
                       </td>
                     </tr>

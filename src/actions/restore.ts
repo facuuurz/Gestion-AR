@@ -1,52 +1,29 @@
 "use server";
 
-import fs from "fs/promises";
-import path from "path";
 import { prisma } from "@/lib/prisma";
+import { SinPermiso, exigirAdmin } from "@/lib/permisos";
+import { revalidatePath } from "next/cache";
 import { logger } from "@/lib/logger";
-
-export async function getLocalBackups() {
-  try {
-    const backupDir = path.join(process.cwd(), "backups");
-    await fs.mkdir(backupDir, { recursive: true });
-    
-    const files = await fs.readdir(backupDir);
-    const backups = files
-      .filter(f => f.endsWith(".json"))
-      .sort((a, b) => {
-        // Sort descending by looking at file stats
-        return b.localeCompare(a); // Lexicographical works well enough for YYYY-MM-DD but here format is DD-MM-YYYY
-      });
-
-    // Let's get actual stats for proper sorting (newest first)
-    const filesWithStats = await Promise.all(
-      backups.map(async (file) => {
-        const stat = await fs.stat(path.join(backupDir, file));
-        return {
-          filename: file,
-          createdAt: stat.birthtimeMs,
-        };
-      })
-    );
-
-    filesWithStats.sort((a, b) => b.createdAt - a.createdAt);
-
-    return { success: true, backups: filesWithStats.map(f => f.filename) };
-  } catch (error) {
-    logger.error({ err: error }, "Error al leer los backups locales");
-    return { success: false, message: "Error al obtener la lista de backups." };
-  }
-}
 
 export async function restoreFromBackup(jsonContent: string) {
   try {
-    const parsedData = JSON.parse(jsonContent);
-
-    if (!parsedData.datos) {
-      return { success: false, message: "El formato del backup es inválido." };
+    await exigirAdmin();
+    let parsedData;
+    try {
+      parsedData = JSON.parse(jsonContent);
+    } catch {
+      return { success: false, message: "El archivo no es un backup de GestionAR. No se cambió nada." };
     }
 
-    const { productos, proveedores, promociones, clientes, ventas, usuarios, categorias, movimientos } = parsedData.datos;
+    // Se revisa antes de borrar: con un archivo vacío o de otra cosa se perdería todo.
+    const secciones = ["productos", "proveedores", "promociones", "clientes", "ventas", "categorias", "movimientos"];
+    if (!secciones.every((s) => Array.isArray(parsedData?.datos?.[s]))) {
+      return { success: false, message: "El archivo no es un backup de GestionAR. No se cambió nada." };
+    }
+
+    // Los usuarios no se restauran nunca: los backups del sistema no los incluyen, y aceptarlos
+    // permitiría meter un administrador nuevo desde un archivo modificado.
+    const { productos, proveedores, promociones, clientes, ventas, categorias, movimientos } = parsedData.datos;
 
     logger.info("Iniciando proceso de restauración...");
 
@@ -67,29 +44,7 @@ export async function restoreFromBackup(jsonContent: string) {
       await tx.movimiento.deleteMany({});
       await tx.cuenta_corriente.deleteMany({});
 
-      // Usuarios y Dependencias (solo si vienen en el backup)
-      if (usuarios && usuarios.length > 0) {
-        await tx.passwordHistory.deleteMany({});
-        await tx.notification.deleteMany({});
-        await tx.user.updateMany({ data: { createdById: null } });
-        await tx.user.deleteMany({});
-      }
-
-      // 2. Insertar los datos del backup (desactivando temporalmente triggers si es posible, o insertando con ids)
-      // Usuarios
-      if (usuarios && usuarios.length > 0) {
-        const usersToInsert = usuarios.map((u: any) => ({ ...u, createdById: null }));
-        await tx.user.createMany({ data: usersToInsert, skipDuplicates: true });
-        await tx.$executeRawUnsafe(`SELECT setval(pg_get_serial_sequence('"users"', 'id'), coalesce(max(id), 1), max(id) IS NOT null) FROM "users";`);
-
-        // Restaurar createdById
-        for (const u of usuarios) {
-          if (u.createdById) {
-            await tx.user.update({ where: { id: u.id }, data: { createdById: u.createdById } });
-          }
-        }
-      }
-
+      // 2. Insertar los datos del backup, respetando el orden de las dependencias
       // Proveedores
       if (proveedores && proveedores.length > 0) {
         await tx.proveedor.createMany({ data: proveedores, skipDuplicates: true });
@@ -141,8 +96,10 @@ export async function restoreFromBackup(jsonContent: string) {
 
       // Ventas y Detalles
       if (ventas && ventas.length > 0) {
+        // Un vendedor que ya no existe haría fallar toda la restauración.
+        const vendedores = new Set((await tx.user.findMany({ select: { id: true } })).map((u) => u.id));
         const ventasToInsert = ventas.map((v: any) => {
-          const temp = { ...v };
+          const temp = { ...v, userId: vendedores.has(v.userId) ? v.userId : null };
           delete temp.detalles; // Remover detalles array
           return temp;
         });
@@ -156,23 +113,13 @@ export async function restoreFromBackup(jsonContent: string) {
           await tx.$executeRawUnsafe(`SELECT setval(pg_get_serial_sequence('"detalle_ventas"', 'id'), coalesce(max(id), 1), max(id) IS NOT null) FROM "detalle_ventas";`);
         }
       }
-    });
+    }, { timeout: 50_000, maxWait: 10_000 });
 
+    revalidatePath("/", "layout");
     logger.info("Restauración completada con éxito");
     return { success: true, message: "Base de datos restaurada correctamente." };
   } catch (error) {
     logger.error({ err: error }, "Fallo al intentar restaurar el backup");
-    return { success: false, message: "Error crítico al restaurar el backup." };
-  }
-}
-
-export async function restoreLocalBackup(filename: string) {
-  try {
-    const filePath = path.join(process.cwd(), "backups", filename);
-    const content = await fs.readFile(filePath, "utf-8");
-    return restoreFromBackup(content);
-  } catch (error) {
-    logger.error({ err: error }, "Error al leer el archivo de backup");
-    return { success: false, message: "No se pudo leer el archivo seleccionado." };
+    return { success: false, message: error instanceof SinPermiso ? error.message : "No se pudo restaurar. Tus datos quedaron como estaban." };
   }
 }

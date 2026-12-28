@@ -5,12 +5,12 @@ import { obtenerProveedores } from "@/actions/proveedores";
 import EncabezadoProveedores from "@/components/Proveedores/EncabezadoProveedores";
 import BarraNavegacionProveedores from "@/components/Proveedores/BarraNavegacionProveedores";
 import TablaProveedores from "@/components/Proveedores/TablaProveedores";
-import { getSession } from "@/lib/session";
+import { sesionDePagina } from "@/lib/permisos";
 
 export default async function ProveedoresPage(props: {
   searchParams?: Promise<{ query?: string; sort?: string; page?: string }>;
 }) {
-  const session = await getSession();
+  const session = await sesionDePagina();
   const isAdmin = session?.role === "ADMIN" || session?.role === "SUPERADMIN";
   // --- 1. LEER PARÁMETROS DE LA URL ---
   const searchParams = await props.searchParams;

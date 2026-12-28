@@ -68,6 +68,8 @@ export default function EditProductForm({ producto, categorias: categoriasInicia
   const inputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
+  // Fijo desde que se abrió: agregar un tipo o un proveedor refresca `producto` y arruinaría la cuenta.
+  const [stockOriginal] = useState(producto.stock);
   const [stockActual, setStockActual] = useState<number | string>(state.payload?.stock ?? producto.stock);
   const [descLength, setDescLength] = useState(producto.descripcion?.length || 0);
 
@@ -117,6 +119,12 @@ export default function EditProductForm({ producto, categorias: categoriasInicia
         return valorNumerico > 0 ? valorNumerico - 1 : 0;
     });
   };
+
+  // Vale lo escrito a mano si coincide con un tipo que existe; si no, queda vacío y el formulario avisa.
+  const tipoExistente = (texto: string) =>
+    [...CATEGORIAS_BASICAS, ...categoriasList.map((c) => c.nombre), producto.tipo ?? ""].find(
+      (t) => t.toLowerCase() === texto.trim().toLowerCase(),
+    ) ?? "";
 
   const mostrarTodo = searchTerm === selectedTipo;
   const basicasFiltradas = mostrarTodo ? CATEGORIAS_BASICAS : CATEGORIAS_BASICAS.filter(c => c.toLowerCase().includes(searchTerm.toLowerCase()));
@@ -175,12 +183,14 @@ export default function EditProductForm({ producto, categorias: categoriasInicia
 
       <form action={dispatch} className="flex flex-col gap-8">
         <input type="hidden" name="id" value={producto.id} />
+        <input type="hidden" name="stockOriginal" value={stockOriginal} />
         <input type="hidden" name="esPorPeso" value={esPorPeso ? "true" : "false"} />
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-8">
           
           <InputConIcono
             name="codigoBarra"
+            inputMode="numeric"
             label="Código de barra *"
             icon="barcode_scanner"
             iconBgColor="bg-purple-100 text-purple-700"
@@ -188,11 +198,6 @@ export default function EditProductForm({ producto, categorias: categoriasInicia
             type="text"
             defaultValue={state.payload?.codigoBarra ?? producto.codigoBarra ?? ""}
             error={state.errors?.codigoBarra?.[0]}
-            rightElement={
-              <button type="button" className="flex items-center justify-center w-8 h-8 rounded-full bg-purple-100 text-purple-700 hover:bg-purple-200 transition-colors cursor-pointer">
-                <span className="material-symbols-outlined text-lg">qr_code_scanner</span>
-              </button>
-            }
           />
 
           <InputConIcono
@@ -223,7 +228,7 @@ export default function EditProductForm({ producto, categorias: categoriasInicia
                     onChange={(e) => {
                       setSearchTerm(e.target.value);
                       setIsDropdownOpen(true);
-                      if (e.target.value === "") setSelectedTipo("");
+                      setSelectedTipo(tipoExistente(e.target.value));
                     }}
                     onFocus={() => setIsDropdownOpen(true)}
                     autoComplete="off"
@@ -258,7 +263,7 @@ export default function EditProductForm({ producto, categorias: categoriasInicia
                   )}
                 </div>
                 <button onClick={() => setIsModalOpen(true)} className="hover:cursor-pointer flex items-center justify-center shrink-0 h-12 px-4 rounded-lg border border-[#cfd7e7] bg-[#f8f9fc] hover:bg-gray-100 font-bold text-sm transition-all duration-300 hover:scale-105 active:scale-95 shadow-sm hover:shadow-md dark:border-[#4a5568] dark:bg-[#2d3748] dark:hover:bg-[#4a5568] dark:text-white" type="button">
-                  <span className="material-symbols-outlined text-[20px] mr-2">add</span>Agregar
+                  <span className="material-symbols-outlined text-[20px] mr-2 !hidden sm:!inline-block">add</span>Agregar
                 </button>
               </div>
               {state.errors?.tipo && (
@@ -318,7 +323,7 @@ export default function EditProductForm({ producto, categorias: categoriasInicia
                   aria-label="Agregar proveedor"
                   className="hover:cursor-pointer flex items-center justify-center shrink-0 h-12 px-4 rounded-lg border border-[#cfd7e7] bg-[#f8f9fc] hover:bg-gray-100 font-bold text-sm transition-all duration-300 hover:scale-105 active:scale-95 shadow-sm hover:shadow-md dark:border-[#4a5568] dark:bg-[#2d3748] dark:hover:bg-[#4a5568] dark:text-white"
                 >
-                  <span className="material-symbols-outlined text-[20px] mr-2">add</span>Agregar
+                  <span className="material-symbols-outlined text-[20px] mr-2 !hidden sm:!inline-block">add</span>Agregar
                 </button>
               </div>
               {errorProveedor && (
@@ -336,7 +341,6 @@ export default function EditProductForm({ producto, categorias: categoriasInicia
             icon="event"
             iconBgColor="bg-pink-100 text-pink-700 dark:bg-pink-900/50 dark:text-pink-300"
             type="date"
-            min={new Date().toISOString().split('T')[0]}
             defaultValue={formatDateForInput(state.payload?.fechaVencimiento ?? producto.fechaVencimiento)}
           />
 
@@ -434,7 +438,7 @@ export default function EditProductForm({ producto, categorias: categoriasInicia
               <div className="flex flex-col-reverse md:flex-row gap-4 w-full md:w-auto">
                 <Link href="/inventario" className="w-full md:w-auto h-10 px-4 rounded-lg text-sm font-semibold text-neutral-700 border border-neutral-300 flex items-center justify-center hover:bg-neutral-50 transition-all duration-300 hover:scale-105 active:scale-95 shadow-sm hover:shadow-md dark:text-neutral-300 dark:border-neutral-700 dark:hover:bg-neutral-800">Cancelar</Link>
                 
-                <button type="submit" disabled={isPending} className={`hover:cursor-pointer w-full md:w-auto h-10 px-4 rounded-lg text-sm font-bold text-white flex items-center justify-center gap-2 transition-all duration-300 hover:scale-105 active:scale-95 shadow-sm hover:shadow-md ${isPending ? 'bg-neutral-500 cursor-not-allowed' : 'bg-neutral-800 hover:bg-black dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-200'}`}>
+                <button type="submit" disabled={isPending || state.success} className={`hover:cursor-pointer w-full md:w-auto h-10 px-4 rounded-lg text-sm font-bold text-white flex items-center justify-center gap-2 transition-all duration-300 hover:scale-105 active:scale-95 shadow-sm hover:shadow-md ${isPending ? 'bg-neutral-500 cursor-not-allowed' : 'bg-neutral-800 hover:bg-black dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-200'}`}>
                   {isPending ? (<><span className="material-symbols-outlined animate-spin text-[18px]">progress_activity</span>Guardando...</>) : (<><span className="material-symbols-outlined text-[18px]">save</span>Guardar Cambios</>)}
                 </button>
               </div>

@@ -115,7 +115,9 @@ export default function EditarProveedorForm({ proveedor }: { proveedor: Proveedo
                   name="codigo"
                   iconName="badge"
                   iconColorClass="bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400"
-                  defaultValue={stateUpdate.payload?.codigo || proveedor.codigo}
+                  value={proveedor.codigo}
+                  readOnly
+                  title="El código no se puede cambiar: los productos lo usan para saber de quién son."
                   errors={stateUpdate.errors?.codigo}
                   requiredMark
                 />
@@ -127,7 +129,7 @@ export default function EditarProveedorForm({ proveedor }: { proveedor: Proveedo
                   name="razonSocial"
                   iconName="domain"
                   iconColorClass="bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400"
-                  defaultValue={stateUpdate.payload?.razonSocial || proveedor.razonSocial}
+                  defaultValue={stateUpdate.payload?.razonSocial ?? proveedor.razonSocial}
                   errors={stateUpdate.errors?.razonSocial}
                   requiredMark
                 />
@@ -139,7 +141,7 @@ export default function EditarProveedorForm({ proveedor }: { proveedor: Proveedo
                   name="contacto"
                   iconName="person"
                   iconColorClass="bg-orange-100 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400"
-                  defaultValue={stateUpdate.payload?.contacto || proveedor.contacto || ""}
+                  defaultValue={stateUpdate.payload?.contacto ?? proveedor.contacto ?? ""}
                   errors={stateUpdate.errors?.contacto}
                   requiredMark
                 />
@@ -152,7 +154,7 @@ export default function EditarProveedorForm({ proveedor }: { proveedor: Proveedo
                   type="tel"
                   iconName="call"
                   iconColorClass="bg-teal-100 dark:bg-teal-900/30 text-teal-600 dark:text-teal-400"
-                  defaultValue={stateUpdate.payload?.telefono || proveedor.telefono || ""}
+                  defaultValue={stateUpdate.payload?.telefono ?? proveedor.telefono ?? ""}
                   errors={stateUpdate.errors?.telefono}
                   requiredMark
                 />
@@ -165,7 +167,7 @@ export default function EditarProveedorForm({ proveedor }: { proveedor: Proveedo
                   type="email"
                   iconName="mail"
                   iconColorClass="bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400"
-                  defaultValue={stateUpdate.payload?.email || proveedor.email || ""}
+                  defaultValue={stateUpdate.payload?.email ?? proveedor.email ?? ""}
                   errors={stateUpdate.errors?.email}
                 />
 

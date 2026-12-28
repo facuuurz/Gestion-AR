@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
+import { exigirSesion } from "@/lib/permisos";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -21,6 +22,7 @@ const proveedorSchema = z.object({
     .optional(),
   telefono: z.string()
     .trim()
+    .transform((val) => val.replace(/[\s().-]/g, ""))
     .refine((val) => val === "" || /^\+?[0-9]+$/.test(val), {
       message: "Solo números (ej: 112233) o + al inicio",
     })
@@ -119,6 +121,7 @@ const ITEMS_POR_PAGINA = 15;
 
 export async function obtenerProveedores(query: string = "", sort: string = "", page: number = 1) {
   try {
+    await exigirSesion();
     const where: any = {};
     if (query) {
       where.OR = [
@@ -129,8 +132,10 @@ export async function obtenerProveedores(query: string = "", sort: string = "", 
     }
 
     let orderBy: any = { id: "desc" };
-    if (sort === "nombre-asc") orderBy = { razonSocial: "asc" };
+    if (sort === "nombre-asc" || sort === "razon-social-asc") orderBy = { razonSocial: "asc" };
     if (sort === "nombre-desc") orderBy = { razonSocial: "desc" };
+    if (sort === "Contacto-asc") orderBy = { contacto: "asc" };
+    if (sort === "Contacto-desc") orderBy = { contacto: "desc" };
 
     const skip = (page - 1) * ITEMS_POR_PAGINA;
     
@@ -183,6 +188,11 @@ export async function actualizarProveedor(prevState: State, formData: FormData):
     return { message: "ID de proveedor no válido", errors: {} };
   }
 
+  const validado = proveedorSchema.omit({ codigo: true }).safeParse(rawData);
+  if (!validado.success) {
+    return { errors: validado.error.flatten().fieldErrors, message: "Revisá los campos marcados.", payload: rawData };
+  }
+
   try {
     // Verificar que el proveedor esté activo (protección en el backend por si se evade la UI)
     const provQuery = await prisma.$queryRaw<{ activo: boolean }[]>`SELECT activo FROM "proveedores" WHERE id = ${id} LIMIT 1`;
@@ -196,10 +206,10 @@ export async function actualizarProveedor(prevState: State, formData: FormData):
     await prisma.proveedor.update({
       where: { id },
       data: {
-        razonSocial: rawData.razonSocial,
-        contacto: rawData.contacto,
-        telefono: rawData.telefono,
-        email: rawData.email,
+        razonSocial: validado.data.razonSocial,
+        contacto: validado.data.contacto,
+        telefono: validado.data.telefono,
+        email: validado.data.email,
       },
     });
     
@@ -237,6 +247,23 @@ export async function eliminarProveedor(prevState: State, formData: FormData): P
 
     if (!proveedor) {
       return { message: "El proveedor no existe." };
+    }
+
+    // Con el proveedor se borran sus productos, y con ellos sus renglones de las ventas viejas.
+    const conVentas = await prisma.producto.count({
+      where: { proveedor: proveedor.codigo, detallesVenta: { some: {} } },
+    });
+    if (conVentas > 0) {
+      return {
+        message: `"${proveedor.razonSocial}" tiene ${conVentas === 1 ? "un producto" : `${conVentas} productos`} con ventas registradas. Si lo borrás, se pierde ese historial. Podés inactivarlo.`,
+      };
+    }
+
+    const enPromos = await prisma.producto.count({
+      where: { proveedor: proveedor.codigo, promociones: { some: {} } },
+    });
+    if (enPromos > 0) {
+      return { message: `"${proveedor.razonSocial}" tiene productos en promociones. Sacalos de ahí antes de borrarlo, o inactivalo.` };
     }
 
     await prisma.$transaction([
@@ -320,6 +347,7 @@ export async function activarProveedor(id: number) {
  */
 export async function obtenerProductosProveedoresConStock(codigo: string) {
   try {
+    await exigirSesion();
     const productos = await prisma.producto.findMany({
       where: { 
         proveedor: codigo,
@@ -353,6 +381,7 @@ export async function obtenerProductosProveedoresConStock(codigo: string) {
  */
 export async function obtenerProveedoresActivos() {
   try {
+    await exigirSesion();
     const proveedores = await prisma.$queryRaw<{ codigo: string; razonSocial: string }[]>`
       SELECT "codigo", "razonSocial" 
       FROM "proveedores" 
@@ -364,4 +393,4 @@ export async function obtenerProveedoresActivos() {
     logger.error({ err: error }, "Error al obtener proveedores activos");
     return [];
   }
-}
+}

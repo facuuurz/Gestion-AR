@@ -3,6 +3,10 @@
     {
       "path": "/api/cron/reset-db",
       "schedule": "0 0 * * *"
+    },
+    {
+      "path": "/api/cron/vencimientos",
+      "schedule": "0 11 * * *"
     }
   ],
   "functions": {

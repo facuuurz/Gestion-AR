@@ -1,11 +1,14 @@
+import { sesionDePagina } from "@/lib/permisos";
 import { UserMinus, ArrowLeft, Shield, Mail, Calendar } from "lucide-react";
 import Link from "next/link";
 
-export default function DeletedUserPage({
-  searchParams,
+export default async function DeletedUserPage({
+  searchParams: parametros,
 }: {
-  searchParams: { nombre?: string; email?: string; role?: string };
+  searchParams: Promise<{ nombre?: string; email?: string; role?: string }>;
 }) {
+  await sesionDePagina("admin");
+  const searchParams = await parametros;
   const nombre = searchParams.nombre || "Usuario Desconocido";
   const email = searchParams.email || "Sin email";
   const role = searchParams.role || "EMPLEADO";

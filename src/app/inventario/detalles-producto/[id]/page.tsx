@@ -1,3 +1,4 @@
+import { sesionDePagina } from "@/lib/permisos";
 import Link from "next/link";
 import { obtenerProductoPorId } from "@/actions/productos";
 import VistaDetalleProducto from "@/components/Inventario/VistaDetalleProducto";
@@ -9,6 +10,7 @@ interface PageProps {
 }
 
 export default async function ProductDetailsPage({ params }: PageProps) {
+  await sesionDePagina();
   const { id } = await params;
   const idProducto = Number(id);
 

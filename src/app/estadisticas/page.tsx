@@ -1,5 +1,6 @@
 import React, { Suspense } from "react";
 import { getEstadisticas } from "@/actions/estadisticas";
+import { sesionDePagina } from "@/lib/permisos";
 import { 
   DollarSign, 
   TrendingUp, 
@@ -11,6 +12,8 @@ import {
 
 // Server Component (Rendereo del lado del servidor nativo)
 export default async function EstadisticasPage() {
+  await sesionDePagina("admin");
+
   return (
     <div className="min-h-screen bg-[#f6f6f8] dark:bg-[#191919] p-6 pt-24 pb-12 transition-colors duration-200">
       <div className="max-w-7xl mx-auto space-y-6">
@@ -121,7 +124,7 @@ async function DashboardContent() {
             <div key={i} className="flex justify-between items-center bg-gray-50 dark:bg-[#333] p-4 rounded-xl border border-gray-100 dark:border-gray-700">
                <span className="font-semibold text-gray-800 dark:text-gray-200 truncate pr-2">{p.nombre}</span>
                <span className="flex-shrink-0 bg-gray-200 dark:bg-gray-600 text-gray-700 dark:text-gray-300 px-3 py-1 rounded-full text-xs font-bold border border-gray-300 dark:border-gray-500">
-                  {p.stock} trap.
+                  {p.stock}
                </span>
             </div>
           )) : <EmptyState text="Excelente, no hay stock estancado." />}

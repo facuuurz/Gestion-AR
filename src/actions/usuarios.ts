@@ -6,9 +6,19 @@ import { deleteSession, getSession } from "@/lib/session";
 import { validatePasswordStrength } from "@/lib/passwordUtils";
 import { createNotification } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
+import { exigirSesion } from "@/lib/permisos";
 
-export async function updateProfilePicture(userId: number, base64Image: string) {
+const FOTO_VALIDA = /^data:image\/(png|jpe?g|webp|gif);base64,[a-z0-9+/=]+$/i;
+const FOTO_MAXIMA = 7_000_000; // 5 MB de imagen ocupan casi 7 MB en base64
+
+const fotoInvalida = (foto: string) => foto !== "" && (foto.length > FOTO_MAXIMA || !FOTO_VALIDA.test(foto));
+
+export async function updateProfilePicture(base64Image: string) {
   try {
+    // Cada uno cambia solo su propia foto.
+    const { userId } = await exigirSesion();
+    if (fotoInvalida(base64Image)) return { success: false, error: "La imagen no es válida." };
+
     await prisma.user.update({
       where: { id: userId },
       data: { profilePicture: base64Image },
@@ -19,59 +29,6 @@ export async function updateProfilePicture(userId: number, base64Image: string) 
   } catch (error) {
     console.error("Error updating profile picture:", error);
     return { success: false, error: "No se pudo actualizar la foto de perfil" };
-  }
-}
-
-export async function changePassword(userId: number, oldPass: string, newPass: string) {
-  try {
-    const user = await prisma.user.findUnique({ where: { id: userId } });
-    if (!user) return { success: false, error: "Usuario no encontrado" };
-
-    const isMatch = await bcrypt.compare(oldPass, user.passwordHash);
-    if (!isMatch) return { success: false, error: "La contraseña actual es incorrecta" };
-
-    const formatError = validatePasswordStrength(newPass);
-    if (formatError) return { success: false, error: formatError };
-
-    // Verificar si la contraseña fue usada recientemente
-    const history = await prisma.passwordHistory.findMany({
-      where: { userId },
-      orderBy: { createdAt: "desc" },
-      take: 5,
-    });
-
-    for (const record of history) {
-      if (await bcrypt.compare(newPass, record.passwordHash)) {
-        return { success: false, error: "La contraseña ya fue utilizada recientemente." };
-      }
-    }
-
-    if (await bcrypt.compare(newPass, user.passwordHash)) {
-      return { success: false, error: "La nueva contraseña no puede ser igual a la actual." };
-    }
-
-    const hashedPassword = await bcrypt.hash(newPass, 10);
-
-    await prisma.$transaction([
-      prisma.user.update({
-        where: { id: userId },
-        data: { passwordHash: hashedPassword },
-      }),
-      prisma.passwordHistory.create({
-        data: {
-          userId,
-          passwordHash: hashedPassword,
-        },
-      }),
-    ]);
-
-    // Delete the session since their credentials changed
-    await deleteSession();
-
-    return { success: true };
-  } catch (error) {
-    console.error("Error changing password:", error);
-    return { success: false, error: "Error interno del servidor al cambiar la contraseña" };
   }
 }
 
@@ -138,7 +95,14 @@ export async function updateUser(
     }
 
     const isEmpleado = session.role === "EMPLEADO";
-    const isAdminOrSuperAdmin = session.role === "ADMIN" || session.role === "SUPERADMIN";
+
+    // Un empleado puede editar solo sus propios datos.
+    if (isEmpleado && userId !== session.userId) {
+      return { success: false, error: "No autorizado" };
+    }
+    if (typeof name !== "string" || !name.trim() || typeof email !== "string" || !email.trim()) {
+      return { success: false, error: "El nombre y el correo son obligatorios." };
+    }
 
     const userToEdit = await prisma.user.findUnique({ where: { id: userId } });
     if (!userToEdit) {
@@ -153,6 +117,17 @@ export async function updateUser(
     // Only SUPERADMIN can edit another SUPERADMIN
     if (userToEdit.role === "SUPERADMIN" && session.role !== "SUPERADMIN") {
       return { success: false, error: "Solo un SUPERADMIN puede editar a otro" };
+    }
+
+    // Versión demo: el Super Admin no se modifica. La pantalla ya lo avisa, pero hay que
+    // frenarlo también acá porque esta función se puede llamar sin pasar por la pantalla.
+    if (userToEdit.role === "SUPERADMIN") {
+      return { success: false, error: "En la versión de prueba no se pueden cambiar los datos del Super Admin." };
+    }
+
+    // Nadie puede convertirse, ni convertir a otro, en Super Admin
+    if (role !== "ADMIN" && role !== "EMPLEADO") {
+      return { success: false, error: "El nivel de acceso no es válido." };
     }
 
     // Admins can only edit the users they created or themselves
@@ -188,7 +163,13 @@ export async function updateUser(
     let requireRelogin = false;
     let reloginReason = "";
     
+    if (profilePicture && fotoInvalida(profilePicture)) {
+      return { success: false, error: "La imagen no es válida." };
+    }
+
     if (password) {
+      const formatError = validatePasswordStrength(password);
+      if (formatError) return { success: false, error: "FIELD_ERRORS", fieldErrors: { password: formatError } };
       if (userToEdit.id === session.userId) {
         if (!currentPassword) {
           return { success: false, error: "Debes ingresar tu contraseña actual para poder cambiarla." };

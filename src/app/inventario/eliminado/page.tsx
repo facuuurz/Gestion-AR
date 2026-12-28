@@ -1,11 +1,14 @@
+import { sesionDePagina } from "@/lib/permisos";
 import { PackageX, ArrowLeft, Hash, Tag, Scaling, Building2, FileText, DollarSign } from "lucide-react";
 import Link from "next/link";
 
-export default function DeletedProductPage({
-  searchParams,
+export default async function DeletedProductPage({
+  searchParams: parametros,
 }: {
-  searchParams: { nombre?: string; codigo?: string; tipo?: string; precio?: string; proveedor?: string; descripcion?: string; esPorPeso?: string };
+  searchParams: Promise<{ nombre?: string; codigo?: string; tipo?: string; precio?: string; proveedor?: string; descripcion?: string; esPorPeso?: string }>;
 }) {
+  await sesionDePagina("admin");
+  const searchParams = await parametros;
   const nombre = searchParams.nombre || "Producto Desconocido";
   const codigo = searchParams.codigo || "-";
   const tipo = searchParams.tipo || "-";

@@ -1,11 +1,14 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
+import { exigirSesion } from "@/lib/permisos";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
-import { logger } from "@/lib/logger"; // <-- 1. IMPORTAMOS EL LOGGER
+import { hoyComoFecha } from "@/lib/fechas";
+import { logger } from "@/lib/logger";
+import { FILTRO_STOCK_BAJO, cantidadConUnidad, tieneStockBajo } from "@/lib/unidades";
 import { createNotification } from "@/lib/notifications";
 import { getSession } from "@/lib/session";
 
@@ -202,6 +205,19 @@ export async function actualizarProducto(prevState: State, formData: FormData): 
 
   try {
     const prevProduct = await prisma.producto.findUnique({ where: { id } });
+    if (!prevProduct) return { message: "El producto ya no existe.", payload: Object.fromEntries(formData.entries()) };
+
+    // Si hubo ventas con el formulario abierto, se suma o resta solo lo que cambió el usuario:
+    // guardar el número completo devolvería al stock lo que ya se vendió.
+    const stockAlAbrir = Number(formData.get("stockOriginal") ?? NaN);
+    const cambio = Number.isInteger(stockAlAbrir) && prevProduct.esPorPeso === (esPorPeso || false) ? stock - stockAlAbrir : null;
+    if (cambio !== null && prevProduct.stock + cambio < 0) {
+      return {
+        errors: { stock: [`Mientras editabas hubo ventas y ahora quedan ${cantidadConUnidad(prevProduct.stock, prevProduct.esPorPeso)}. Volvé a abrir el producto.`] },
+        message: "El stock cambió mientras editabas.",
+        payload: Object.fromEntries(formData.entries()),
+      };
+    }
     const fechaFinal = fechaVencimiento ? new Date(fechaVencimiento) : null;
 
     const updatedProducto = await prisma.producto.update({
@@ -209,7 +225,7 @@ export async function actualizarProducto(prevState: State, formData: FormData): 
       data: {
         nombre,
         codigoBarra,
-        stock,
+        stock: cambio === null ? stock : { increment: cambio },
         precio,
         tipo,
         proveedor,
@@ -219,15 +235,11 @@ export async function actualizarProducto(prevState: State, formData: FormData): 
       },
     });
 
-    if (prevProduct) {
-      const isKG = updatedProducto.esPorPeso;
-      const amountStr = isKG ? `${updatedProducto.stock} kg` : `${updatedProducto.stock} unidades`;
-
-      if (updatedProducto.stock === 0 && prevProduct.stock > 0) {
-        createNotification(["SUPERADMIN", "ADMIN"], "STOCK_NONE", `El producto "${nombre}" ha sido editado y declarado sin stock.`, `/inventario/detalles-producto/${id}`).catch(console.error);
-      } else if (updatedProducto.stock <= 20 && prevProduct.stock > 20) {
-        createNotification(["SUPERADMIN", "ADMIN"], "STOCK_LOW", `El stock del producto "${nombre}" ha sido reducido manualmente y queda poco (${amountStr}).`, `/inventario/detalles-producto/${id}`).catch(console.error);
-      }
+    const porPeso = updatedProducto.esPorPeso;
+    if (updatedProducto.stock === 0 && prevProduct.stock > 0) {
+      createNotification(["SUPERADMIN", "ADMIN"], "STOCK_NONE", `El producto "${nombre}" ha sido editado y declarado sin stock.`, `/inventario/detalles-producto/${id}`).catch(console.error);
+    } else if (updatedProducto.stock > 0 && tieneStockBajo(updatedProducto.stock, porPeso) && !tieneStockBajo(prevProduct.stock, prevProduct.esPorPeso)) {
+      createNotification(["SUPERADMIN", "ADMIN"], "STOCK_LOW", `El stock del producto "${nombre}" ha sido reducido manualmente y queda poco (${cantidadConUnidad(updatedProducto.stock, porPeso)}).`, `/inventario/detalles-producto/${id}`).catch(console.error);
     }
 
     logger.info({ productoId: id, nombre, codigoBarra }, "Producto actualizado exitosamente");
@@ -255,7 +267,17 @@ export async function eliminarProducto(formData: FormData) {
   }
   const id = parseInt(formData.get("id") as string);
   try {
-    const prod = await prisma.producto.findUnique({ where: { id } });
+    const prod = await prisma.producto.findUnique({ where: { id }, include: { _count: { select: { detallesVenta: true, promociones: true } } } });
+
+    // La promo quedaría sin ese producto pero al mismo precio.
+    if (prod?._count.promociones) {
+      return { error: `"${prod.nombre}" está en ${prod._count.promociones === 1 ? "una promoción" : "varias promociones"}. Sacalo de ahí antes de borrarlo.` };
+    }
+
+    // Borrarlo se llevaría también sus renglones de las ventas viejas.
+    if (prod?._count.detallesVenta) {
+      return { error: `"${prod.nombre}" ya tiene ventas registradas. Si lo borrás, se pierde ese historial. Para dejar de venderlo, poné el stock en 0.` };
+    }
 
     await prisma.producto.delete({ where: { id } });
 
@@ -302,6 +324,7 @@ const ITEMS_POR_PAGINA = 15;
 
 export async function obtenerProductosDB(filters?: ProductFilters) {
   try {
+    await exigirSesion();
     const where: Prisma.ProductoWhereInput = {};
 
     if (filters?.query) {
@@ -320,14 +343,11 @@ export async function obtenerProductosDB(filters?: ProductFilters) {
 
     if (filters?.stockStatus) {
       if (filters.stockStatus === "low") {
-        where.stock = { gt: 0, lte: 20 };
+        where.AND = [FILTRO_STOCK_BAJO];
       } else if (filters.stockStatus === "none") {
-        where.stock = { equals: 0 };
+        where.stock = { lte: 0 };
       } else if (filters.stockStatus === "expiring") {
-        const hoy = new Date();
-        const futuro = new Date();
-        futuro.setDate(hoy.getDate() + 30);
-        where.fechaVencimiento = { gte: hoy, lte: futuro };
+        where.fechaVencimiento = { gte: hoyComoFecha(), lte: hoyComoFecha(new Date(), 30) };
       }
     }
 
@@ -352,14 +372,10 @@ export async function obtenerProductosDB(filters?: ProductFilters) {
     const page = filters?.page || 1;
     const skip = (page - 1) * ITEMS_POR_PAGINA;
 
-    const totalProductos = await prisma.producto.count({ where });
-
-    const productos = await prisma.producto.findMany({
-      where,
-      orderBy,
-      skip,
-      take: ITEMS_POR_PAGINA,
-    });
+    const [totalProductos, productos] = await Promise.all([
+      prisma.producto.count({ where }),
+      prisma.producto.findMany({ where, orderBy: [...orderBy, { id: "asc" }], skip, take: ITEMS_POR_PAGINA }),
+    ]);
 
     return {
       productos: productos.map((p) => ({
@@ -375,25 +391,10 @@ export async function obtenerProductosDB(filters?: ProductFilters) {
   }
 }
 
-/*export async function cargarDatosDePrueba() {
-  try {
-    await prisma.producto.createMany({
-      data: [
-        { nombre: "Producto A", stock: 10, precio: 100, tipo: "Almacén", codigoBarra: "111", proveedor: "P1", descripcion: "Test A" },
-        { nombre: "Producto B", stock: 20, precio: 200, tipo: "Bebidas", codigoBarra: "222", proveedor: "P2", descripcion: "Test B" },
-      ],
-      skipDuplicates: true,
-    });
-    logger.info("Datos de prueba de inventario cargados exitosamente");
-    revalidatePath("/inventario");
-  } catch (error) {
-    logger.error({ err: error }, "Fallo al intentar cargar datos de prueba en inventario");
-  }
-}*/
-
 export async function obtenerProductoPorId(id: number) {
   if (!id || typeof id !== 'number' || isNaN(id)) return null;
   try {
+    await exigirSesion();
     const prod = await prisma.producto.findUnique({ where: { id } });
     if (!prod) {
       logger.warn({ productoId: id }, "Se intentó buscar un producto por ID pero no existe");

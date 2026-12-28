@@ -1,24 +1,22 @@
-import { getSession } from "@/lib/session";
+import { sesionDePagina } from "@/lib/permisos";
 import { redirect } from "next/navigation";
 import { Shield, User, Building, Phone, MapPin, Mail, Calendar, UserCheck, CreditCard, Hash, Pencil } from "lucide-react";
 import Link from "next/link";
 import ProfilePicture from "./ProfilePicture";
 import { prisma } from "@/lib/prisma";
+import { DATOS_PUBLICOS } from "@/lib/usuario-publico";
 
 export const metadata = {
   title: "Mi Cuenta | GestionAR",
 };
 
 export default async function CuentaPage() {
-  const session = await getSession();
+  const session = await sesionDePagina();
 
-  if (!session) {
-    redirect("/login");
-  }
-
-  const user = await (prisma.user as any).findUnique({
+  const user = await prisma.user.findUnique({
     where: { id: session.userId },
-    include: {
+    select: {
+      ...DATOS_PUBLICOS,
       createdBy: {
         select: { id: true, name: true, username: true, role: true, localName: true, address: true, phone: true }
       }
@@ -26,7 +24,7 @@ export default async function CuentaPage() {
   });
 
   if (!user) {
-    redirect("/login");
+    redirect("/login?vencida=1");
   }
 
   const isAdmin = user.role === "ADMIN" || user.role === "SUPERADMIN";
@@ -63,8 +61,7 @@ export default async function CuentaPage() {
           
           {/* Tarjeta de Perfil Principal */}
           <div className="md:col-span-1 bg-white dark:bg-[#222] border border-[#ededed] dark:border-[#333] rounded-2xl p-6 shadow-sm flex flex-col items-center text-center">
-            <ProfilePicture 
-              userId={user.id}
+            <ProfilePicture
               initials={user.name?.charAt(0).toUpperCase() || user.username.charAt(0).toUpperCase()}
               currentPicture={user.profilePicture}
             />

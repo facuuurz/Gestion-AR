@@ -11,6 +11,7 @@ import InputConIcono from "@/components/Inventario/ui/InputConIcono";
 import TextareaConContador from "@/components/Inventario/ui/TextareaConContador";
 import ToggleSwitch from "@/components/Inventario/ui/ToggleSwitch";
 import { toast } from "react-hot-toast";
+import { hoyComoFecha } from "@/lib/fechas";
 import { obtenerProveedoresActivos } from "@/actions/proveedores";
 
 type Categoria = {
@@ -209,6 +210,7 @@ export default function FormularioNuevoProducto() {
 
             <InputConIcono
               name="codigoBarra"
+            inputMode="numeric"
               label="Código de barra *"
               icon="barcode_scanner"
               iconBgColor="bg-purple-100 text-purple-700"
@@ -217,11 +219,6 @@ export default function FormularioNuevoProducto() {
               value={codigoBarra}
               onChange={(e) => setCodigoBarra(e.target.value)}
               error={state.errors?.codigoBarra?.[0]}
-              rightElement={
-                <button type="button" className="flex items-center justify-center w-8 h-8 rounded-full bg-purple-100 text-purple-700 hover:bg-purple-200 transition-colors cursor-pointer">
-                  <span className="material-symbols-outlined text-lg">qr_code_scanner</span>
-                </button>
-              }
             />
 
             <div className="flex flex-col gap-2 relative z-30">
@@ -266,7 +263,7 @@ export default function FormularioNuevoProducto() {
                   )}
                 </div>
                 <button onClick={() => setIsModalOpen(true)} className="flex items-center justify-center shrink-0 h-12 px-4 rounded-lg border border-[#cfd7e7] bg-[#f8f9fc] hover:bg-gray-100 font-bold text-sm transition-all shadow-sm" type="button">
-                  <span className="material-symbols-outlined text-[20px] mr-2">add</span>Agregar
+                  <span className="material-symbols-outlined text-[20px] mr-2 !hidden sm:!inline-block">add</span>Agregar
                 </button>
               </div>
               {state.errors?.tipo && (
@@ -326,7 +323,7 @@ export default function FormularioNuevoProducto() {
                   aria-label="Agregar proveedor"
                   className="flex items-center justify-center shrink-0 h-12 px-4 rounded-lg border border-[#cfd7e7] bg-[#f8f9fc] hover:bg-gray-100 font-bold text-sm transition-all shadow-sm"
                 >
-                  <span className="material-symbols-outlined text-[20px] mr-2">add</span>Agregar
+                  <span className="material-symbols-outlined text-[20px] mr-2 !hidden sm:!inline-block">add</span>Agregar
                 </button>
               </div>
               {errorProveedor && (
@@ -344,7 +341,7 @@ export default function FormularioNuevoProducto() {
               icon="event"
               iconBgColor="bg-pink-100 text-pink-700 dark:bg-pink-900/50 dark:text-pink-300"
               type="date"
-              min={new Date().toISOString().split('T')[0]}
+              min={hoyComoFecha().toISOString().slice(0, 10)}
               value={fechaVencimiento}
               onChange={(e) => setFechaVencimiento(e.target.value)}
             />
@@ -416,7 +413,7 @@ export default function FormularioNuevoProducto() {
             </Link>
             <button
               type="submit"
-              disabled={isPending}
+              disabled={isPending || state.success}
               className={`w-full md:w-auto h-10 px-4 rounded-lg text-sm font-bold text-white flex items-center justify-center gap-2 transition-all duration-300 shadow-sm ${isPending
                 ? 'bg-neutral-500 cursor-not-allowed'
                 : 'bg-neutral-800 hover:bg-black hover:scale-105 active:scale-95 hover:shadow-md hover:cursor-pointer dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-200'

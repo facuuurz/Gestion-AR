@@ -1,26 +1,9 @@
 "use server";
 
-import { SignJWT, jwtVerify } from "jose";
 import bcrypt from "bcryptjs";
 import { validatePasswordStrength } from "@/lib/passwordUtils";
 import { prisma } from "@/lib/prisma";
-
-function getSecret() {
-  const secret = process.env.JWT_SECRET;
-  if (!secret) throw new Error("JWT_SECRET no está definido en .env.local");
-  return new TextEncoder().encode(secret);
-}
-
-/** Genera un token JWT firmado que expira en 24 horas para el email dado. */
-export async function generateResetToken(email: string): Promise<string> {
-  const secret = getSecret();
-  const token = await new SignJWT({ email })
-    .setProtectedHeader({ alg: "HS256" })
-    .setIssuedAt()
-    .setExpirationTime("24h")
-    .sign(secret);
-  return token;
-}
+import { usuarioDelToken } from "@/lib/token-recuperacion";
 
 /** Verifica el token y actualiza la contraseña del usuario en la BD. */
 export async function resetPassword(
@@ -28,18 +11,9 @@ export async function resetPassword(
   newPassword: string
 ): Promise<{ success?: boolean; message?: string; error?: string }> {
   try {
-    // 1. Verificar token JWT
-    const secret = getSecret();
-    const { payload } = await jwtVerify(token, secret);
-    const email = payload.email as string;
-    if (!email) return { error: "Token inválido." };
-
-    // 2. Buscar usuario
-    const user = await (prisma.user as any).findUnique({
-      where: { email },
-      include: { passwordHistory: { orderBy: { createdAt: "desc" }, take: 5 } },
-    });
-    if (!user) return { error: "No se encontró el usuario asociado a este enlace." };
+    // 1 y 2. Verificar el enlace y buscar al usuario
+    const user = await usuarioDelToken(token);
+    if (!user) return { error: "El enlace es inválido o ya fue utilizado." };
 
     // 3. Validar fortaleza
     const strengthError = validatePasswordStrength(newPassword);
@@ -60,25 +34,25 @@ export async function resetPassword(
     }
 
     // 6. Guardar contraseña actual en historial antes de actualizar
-    await (prisma as any).passwordHistory.create({
+    await prisma.passwordHistory.create({
       data: { userId: user.id, passwordHash: user.passwordHash },
     });
 
     // 7. Mantener solo las últimas 5 entradas en historial
-    const historyEntries = await (prisma as any).passwordHistory.findMany({
+    const historyEntries = await prisma.passwordHistory.findMany({
       where: { userId: user.id },
       orderBy: { createdAt: "desc" },
       select: { id: true },
     });
     if (historyEntries.length > 5) {
-      const toDelete = historyEntries.slice(5).map((e: any) => e.id);
-      await (prisma as any).passwordHistory.deleteMany({ where: { id: { in: toDelete } } });
+      const toDelete = historyEntries.slice(5).map((e) => e.id);
+      await prisma.passwordHistory.deleteMany({ where: { id: { in: toDelete } } });
     }
 
     // 8. Actualizar contraseña
     const passwordHash = await bcrypt.hash(newPassword, 12);
-    await (prisma.user as any).update({
-      where: { email },
+    await prisma.user.update({
+      where: { id: user.id },
       data: { passwordHash },
     });
 

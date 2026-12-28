@@ -1,11 +1,14 @@
+import { sesionDePagina } from "@/lib/permisos";
 import { ArrowLeft, CalendarX, DollarSign, FileText, Tag } from "lucide-react";
 import Link from "next/link";
 
-export default function DeletedPromoPage({
-  searchParams,
+export default async function DeletedPromoPage({
+  searchParams: parametros,
 }: {
-  searchParams: { nombre?: string; descripcion?: string; precio?: string; fechaInicio?: string; fechaFin?: string };
+  searchParams: Promise<{ nombre?: string; descripcion?: string; precio?: string; fechaInicio?: string; fechaFin?: string }>;
 }) {
+  await sesionDePagina("admin");
+  const searchParams = await parametros;
   const nombre = searchParams.nombre || "Promoción Desconocida";
   const descripcion = searchParams.descripcion || "Sin descripción.";
   const precio = searchParams.precio || "-";

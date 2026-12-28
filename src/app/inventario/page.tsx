@@ -1,9 +1,8 @@
-import { getSession } from "@/lib/session";
+import { obtenerCategorias } from "@/actions/ventas";
 import InventarioClient from "@/app/inventario/InventarioClient";
+import { esAdministrador, sesionDePagina } from "@/lib/permisos";
 
 export default async function InventarioPage() {
-  const session = await getSession();
-  const isAdmin = session?.role === "ADMIN" || session?.role === "SUPERADMIN";
-
-  return <InventarioClient isAdmin={isAdmin} />;
+  const [session, categorias] = await Promise.all([sesionDePagina(), obtenerCategorias()]);
+  return <InventarioClient isAdmin={esAdministrador(session)} categorias={categorias} />;
 }

@@ -13,15 +13,13 @@ import {
   hoyComoFecha,
   resolverRango,
   type Rango,
-} from "./fechas";
+} from "@/lib/fechas";
+import { STOCK_BAJO_GRAMOS, STOCK_BAJO_UNIDADES, importe, tieneStockBajo } from "@/lib/unidades";
 import { condicionDeTexto } from "./texto";
 
 // Todas las herramientas son de SOLO LECTURA. Los umbrales y las cuentas replican los
 // de las páginas (EstadoStockBadge, estadisticas.ts) para que el asistente y la
 // pantalla den el mismo número.
-
-const STOCK_BAJO_UNIDADES = 20;
-const STOCK_BAJO_GRAMOS = 1000;
 
 const LIMITE_POR_DEFECTO = 15;
 const LIMITE_MAXIMO = 50;
@@ -66,7 +64,7 @@ function cantidadConUnidad(valor: Numerico, esPorPeso: boolean): string {
 
 function estadoDeStock(stock: number, esPorPeso: boolean): string {
   if (stock <= 0) return "Sin stock";
-  return stock <= (esPorPeso ? STOCK_BAJO_GRAMOS : STOCK_BAJO_UNIDADES) ? "Stock bajo" : "En stock";
+  return tieneStockBajo(stock, esPorPeso) ? "Stock bajo" : "En stock";
 }
 
 /** Saca los campos vacíos: son tokens que se pagan y no dicen nada. */
@@ -167,7 +165,7 @@ export function crearHerramientas(sesion: Pick<SessionPayload, "userId" | "role"
             prisma.proveedor.count(),
             prisma.proveedor.count({ where: { activo: true } }),
             prisma.promocion.count(),
-            prisma.promocion.count({ where: filtroActivas(ahora) }),
+            prisma.promocion.count({ where: filtroActivas(hoyComoFecha(ahora)) }),
           ]);
 
         return {
@@ -408,8 +406,7 @@ export function crearHerramientas(sesion: Pick<SessionPayload, "userId" | "role"
             nombre: producto.nombre,
             cantidad: cantidadConUnidad(d.cantidad, producto.esPorPeso),
             precio: `${pesos(d.precioUnit)}${producto.esPorPeso ? " por kg" : ""}`,
-            // En productos por peso la venta guarda gramos x precio por kilo.
-            subtotal: pesos(producto.esPorPeso ? Number(d.subtotal) / 1000 : d.subtotal),
+            subtotal: pesos(importe(Number(d.precioUnit), Number(d.cantidad), producto.esPorPeso)),
           })),
           enlace: `/historial-ventas/${numero}`,
         };
@@ -590,12 +587,12 @@ export function crearHerramientas(sesion: Pick<SessionPayload, "userId" | "role"
         limite,
       }),
       execute: segura("buscarPromociones", async (f) => {
-        const ahora = new Date();
+        const hoy = hoyComoFecha(); // el último día de la promo todavía vale
         const where: Prisma.PromocionWhereInput = { AND: [] };
         const filtros = where.AND as Prisma.PromocionWhereInput[];
-        if (f.estado === "activas") filtros.push(filtroActivas(ahora));
-        if (f.estado === "programadas") filtros.push({ activo: true, fechaInicio: { gt: ahora } });
-        if (f.estado === "vencidas") filtros.push({ fechaFin: { lt: ahora } });
+        if (f.estado === "activas") filtros.push(filtroActivas(hoy));
+        if (f.estado === "programadas") filtros.push({ activo: true, fechaInicio: { gt: hoy } });
+        if (f.estado === "vencidas") filtros.push({ fechaFin: { lt: hoy } });
 
         const texto = f.busqueda && condicionDeTexto(f.busqueda, [Prisma.sql`pm.nombre`, Prisma.sql`pm.descripcion`]);
         const producto = f.producto && condicionDeTexto(f.producto, [Prisma.sql`p.nombre_producto`, Prisma.sql`p.codigo_barra`]);
@@ -638,7 +635,7 @@ export function crearHerramientas(sesion: Pick<SessionPayload, "userId" | "role"
               descripcion: p.descripcion,
               precio: pesos(p.precio),
               estado:
-                p.fechaFin < ahora ? "Vencida" : !p.activo ? "Inactiva" : p.fechaInicio > ahora ? "Programada" : "Activa",
+                p.fechaFin < hoy ? "Vencida" : !p.activo ? "Inactiva" : p.fechaInicio > hoy ? "Programada" : "Activa",
               desde: formatearSoloFecha(p.fechaInicio),
               hasta: formatearSoloFecha(p.fechaFin),
               productos: p.items
@@ -699,7 +696,7 @@ export function crearHerramientas(sesion: Pick<SessionPayload, "userId" | "role"
 
         // Igual que en estadisticas.ts: lo vendido por peso está en gramos y se pasa a kilos.
         const vendido = Prisma.sql`SUM(d.cantidad) / CASE WHEN p."esPorPeso" THEN 1000 ELSE 1 END`;
-        const facturado = Prisma.sql`SUM(d.subtotal) / CASE WHEN p."esPorPeso" THEN 1000 ELSE 1 END`;
+        const facturado = Prisma.sql`SUM(d.cantidad * d."precioUnit") / CASE WHEN p."esPorPeso" THEN 1000 ELSE 1 END`;
         const metrica = f.criterio === "facturacion" ? facturado : vendido;
         const sentido = f.orden === "menos_vendidos" ? Prisma.sql`ASC` : Prisma.sql`DESC`;
 
@@ -749,7 +746,7 @@ export function crearHerramientas(sesion: Pick<SessionPayload, "userId" | "role"
           grupos = await prisma.$queryRaw<Grupo[]>(Prisma.sql`
             SELECT COALESCE(NULLIF(p.tipo_producto, ''), 'Sin categoría') AS grupo,
                    COUNT(DISTINCT v.id) AS ventas,
-                   SUM(d.subtotal / CASE WHEN p."esPorPeso" THEN 1000 ELSE 1 END) AS total
+                   SUM(d.cantidad * d."precioUnit" / CASE WHEN p."esPorPeso" THEN 1000 ELSE 1 END) AS total
             FROM detalle_ventas d
             JOIN ventas v ON v.id = d."ventaId"
             JOIN productos p ON p.id_producto = d."productoId"
@@ -806,6 +803,6 @@ export function crearHerramientas(sesion: Pick<SessionPayload, "userId" | "role"
 }
 
 /** Las que se muestran como "Activa" en el listado de promociones. */
-function filtroActivas(ahora: Date): Prisma.PromocionWhereInput {
-  return { activo: true, fechaInicio: { lte: ahora }, fechaFin: { gte: ahora } };
+function filtroActivas(hoy: Date): Prisma.PromocionWhereInput {
+  return { activo: true, fechaInicio: { lte: hoy }, fechaFin: { gte: hoy } };
 }

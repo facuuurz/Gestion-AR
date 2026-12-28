@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { prepararFoto } from "@/lib/imagen";
 import { ArrowLeft, UserCog, ShieldCheck, User, Eye, EyeOff, ShieldAlert } from "lucide-react";
 import { updateUser } from "@/actions/usuarios";
 import { toast } from "react-hot-toast";
@@ -41,26 +42,20 @@ export default function EditUserForm({ userToEdit, currentUserRole, currentUserI
 
   const isSuperadminTarget = userToEdit.role === "SUPERADMIN";
 
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-
-    if (file.size > 5 * 1024 * 1024) {
-      setError("La imagen no debe superar los 5MB.");
-      return;
-    }
-    if (!file.type.startsWith("image/")) {
-      setError("Por favor selecciona una imagen válida.");
-      return;
-    }
+    e.target.value = "";
 
     setIsUploadingImage(true);
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setFormData({ ...formData, profilePicture: reader.result as string });
+    try {
+      const foto = await prepararFoto(file);
+      setFormData((prev) => ({ ...prev, profilePicture: foto }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo cargar la imagen.");
+    } finally {
       setIsUploadingImage(false);
-    };
-    reader.readAsDataURL(file);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -247,7 +242,7 @@ export default function EditUserForm({ userToEdit, currentUserRole, currentUserI
             </div>
           )}
 
-          <div className="flex items-center gap-6 mb-8 p-4 sm:p-6 border border-indigo-100 dark:border-indigo-900/40 rounded-2xl bg-gradient-to-br from-indigo-50/50 to-purple-50/50 dark:from-indigo-950/20 dark:to-purple-950/20 transition-all">
+          <div className="flex flex-col sm:flex-row items-center gap-4 sm:gap-6 mb-8 p-4 sm:p-6 border border-indigo-100 dark:border-indigo-900/40 rounded-2xl bg-gradient-to-br from-indigo-50/50 to-purple-50/50 dark:from-indigo-950/20 dark:to-purple-950/20 transition-all">
             <div className="shrink-0 relative w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-white dark:bg-[#222] border-4 border-indigo-100 dark:border-indigo-900/50 shadow-md flex items-center justify-center overflow-hidden">
               {formData.profilePicture ? (
                 <img src={formData.profilePicture} alt="Vista previa" className="w-full h-full object-cover" />
@@ -269,7 +264,7 @@ export default function EditUserForm({ userToEdit, currentUserRole, currentUserI
                 Foto de perfil <span className="text-sm font-normal text-gray-500">(Opcional)</span>
               </h4>
               <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-400 mb-1 sm:mb-2 max-w-xs">
-                Sube una imagen para identificar a este usuario. Formato PNG, JPG. Máximo 5MB.
+                Sube una imagen para identificar a este usuario. Formato JPG o PNG.
               </p>
               
               <label className="group flex items-center gap-2 cursor-pointer justify-center overflow-hidden rounded-lg h-10 px-5 w-fit bg-black text-white shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/20 dark:bg-white dark:text-black">

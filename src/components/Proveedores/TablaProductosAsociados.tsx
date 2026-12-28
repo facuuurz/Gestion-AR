@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { cantidadConUnidad, pesos, tieneStockBajo } from "@/lib/unidades";
 
 interface TablaProductosAsociadosProps {
   productos: any[]; // Recuerda cambiar 'any' por tu tipo Producto si usas TS estricto
@@ -56,7 +57,7 @@ export default function TablaProductosAsociados({ productos, codigoProveedor }: 
 
         {/* Tabla */}
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+          <table className="tabla-movil w-full text-left border-collapse">
             <thead>
               <tr className="bg-gray-50 dark:bg-gray-800/50 border-b border-gray-200 dark:border-gray-700">
                 <th className="px-6 py-4 text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Código</th>
@@ -85,24 +86,24 @@ export default function TablaProductosAsociados({ productos, codigoProveedor }: 
                 /* 5. Mapeamos sobre los productos FILTRADOS, no sobre todos */
                 productosFiltrados.map((prod) => (
                   <tr key={prod.id} className="group hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors">
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400 font-medium font-mono">
+                    <td data-label="Código" className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400 font-medium font-mono">
                         {prod.codigoBarra || "-"}
                     </td>
-                    <td className="px-6 py-4">
+                    <td data-titulo className="px-6 py-4">
                         <div className="flex flex-col">
                           <span className="text-sm font-bold text-gray-900 dark:text-white">{prod.nombre}</span>
                           <span className="text-xs text-gray-500 dark:text-gray-400">{prod.tipo}</span>
                         </div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                        <span className={`px-2.5 py-1 text-xs font-semibold rounded-full ${prod.stock < 10 ? 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300' : 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300'}`}>
-                            {prod.stock} un.
+                    <td data-label="Stock" className="px-6 py-4 whitespace-nowrap">
+                        <span className={`px-2.5 py-1 text-xs font-semibold rounded-full ${tieneStockBajo(prod.stock, prod.esPorPeso) ? 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300' : 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300'}`}>
+                            {cantidadConUnidad(prod.stock, prod.esPorPeso)}
                         </span>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-gray-200">
-                        ${Number(prod.precio).toFixed(2)}
+                    <td data-label="Precio" className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-gray-200">
+                        {pesos(prod.precio)}{prod.esPorPeso && " /kg"}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-center">
+                    <td data-acciones className="px-6 py-4 whitespace-nowrap text-center">
                         <Link href={`/inventario/editar/${prod.id}`} className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#135bec] text-white text-xs font-medium rounded-lg hover:bg-blue-700 transition-colors shadow-sm">
                             <span className="material-symbols-outlined text-sm">sync_alt</span>
                             Actualizar

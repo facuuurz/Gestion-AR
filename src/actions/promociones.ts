@@ -1,10 +1,12 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
+import { exigirSesion } from "@/lib/permisos";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { logger } from "@/lib/logger"; // <-- 1. IMPORTAMOS EL LOGGER
+import { hoyComoFecha } from "@/lib/fechas";
+import { logger } from "@/lib/logger";
 import { createNotification } from "@/lib/notifications";
 import { getSession } from "@/lib/session";
 
@@ -21,6 +23,11 @@ const promocionSchema = z.object({
   path: ["fechaFin"],
 });
 
+const productosValidos = (productos: unknown) =>
+  z
+    .array(z.object({ id: z.number().int().positive(), cantidad: z.number().int().positive(), precioPromoUnitario: z.number().min(0).max(99_999_999).optional() }))
+    .safeParse(productos).success;
+
 export type State = {
   errors?: {
     nombre?: string[];
@@ -36,6 +43,7 @@ export type State = {
 
 // --- BUSCAR PRODUCTOS PARA EL FORMULARIO ---
 export async function buscarProductosParaPromocion(query: string) {
+  if (!(await getSession())) return [];
   if (!query || query.trim() === "") {
      try {
        const productos = await prisma.producto.findMany({
@@ -45,7 +53,8 @@ export async function buscarProductosParaPromocion(query: string) {
            id: true, 
            nombre: true, 
            codigoBarra: true, 
-           precio: true 
+           precio: true,
+           esPorPeso: true
          }
        });
        return productos.map((prod) => ({
@@ -72,7 +81,8 @@ export async function buscarProductosParaPromocion(query: string) {
         id: true, 
         nombre: true, 
         codigoBarra: true, 
-        precio: true 
+        precio: true,
+        esPorPeso: true
       }
     });
 
@@ -91,17 +101,18 @@ const ITEMS_POR_PAGINA = 15; // Ajusta este número según prefieras
 
 export async function obtenerPromociones(query: string = "", soloActivas: boolean = false, page: number = 1) {
   try {
-    const ahora = new Date();
+    await exigirSesion();
+    const hoy = hoyComoFecha();
     await prisma.promocion.updateMany({
       where: {
         activo: true,
-        fechaFin: { lt: ahora }
+        fechaFin: { lt: hoy } // el último día todavía vale
       },
       data: { activo: false }
     });
 
     const where: any = {
-      ...(soloActivas ? { activo: true } : {}),
+      ...(soloActivas ? { activo: true, fechaInicio: { lte: hoy }, fechaFin: { gte: hoy }, items: { some: {} } } : {}),
       ...(query ? {
           OR: [
               { nombre: { contains: query, mode: "insensitive" } },
@@ -110,7 +121,9 @@ export async function obtenerPromociones(query: string = "", soloActivas: boolea
       } : {})
     };
 
-    const skip = (page - 1) * ITEMS_POR_PAGINA;
+    // La pantalla de Ventas pide las vigentes y no pagina: tienen que venir todas.
+    const porPagina = soloActivas ? 200 : ITEMS_POR_PAGINA;
+    const skip = (page - 1) * porPagina;
     const totalPromociones = await prisma.promocion.count({ where });
 
     const promociones = await prisma.promocion.findMany({
@@ -124,7 +137,7 @@ export async function obtenerPromociones(query: string = "", soloActivas: boolea
       },
       orderBy: { fechaInicio: 'desc' }, 
       skip,
-      take: ITEMS_POR_PAGINA
+      take: porPagina
     });
 
     const promocionesFormateadas = promociones.map((promo) => ({
@@ -145,7 +158,7 @@ export async function obtenerPromociones(query: string = "", soloActivas: boolea
 
     return {
       promociones: promocionesFormateadas,
-      totalPages: Math.ceil(totalPromociones / ITEMS_POR_PAGINA) || 1,
+      totalPages: Math.ceil(totalPromociones / porPagina) || 1,
       totalPromociones,
       isAdmin
     };
@@ -162,9 +175,9 @@ export async function crearPromocion(prevState: State, formData: FormData) {
   if (!session || session.role === "EMPLEADO") {
     return { message: "Acceso denegado. No tenés permisos.", payload: Object.fromEntries(formData.entries()) };
   }
+  // El formulario de alta no tiene interruptor: una promo nueva nace activa.
   const activoRaw = formData.get("activo");
-  // OJO: Chequeamos si llega "on" (checkbox nativo) o "true" (toggles de React)
-  const isActivo = activoRaw === "on" || activoRaw === "true";
+  const isActivo = activoRaw === null || activoRaw === "on" || activoRaw === "true";
 
   const rawData = {
     nombre: formData.get("nombre"),
@@ -198,6 +211,10 @@ export async function crearPromocion(prevState: State, formData: FormData) {
       message: "Faltan datos o las fechas son incorrectas.",
       payload: rawData,
     };
+  }
+
+  if (!productosValidos(productosParaInsertar)) {
+    return { message: "Revisá las cantidades y los precios de los productos.", payload: rawData };
   }
 
   if (productosParaInsertar.length === 0) {
@@ -297,6 +314,10 @@ export async function actualizarPromocion(id: number, prevState: State, formData
     };
   }
 
+  if (!productosValidos(productosParaInsertar)) {
+    return { message: "Revisá las cantidades y los precios de los productos.", payload: rawData };
+  }
+
   if (productosParaInsertar.length === 0) {
     return { message: "Debe haber al menos un producto.", payload: rawData };
   }
@@ -390,11 +411,12 @@ export async function eliminarPromocion(id: number) {
 // --- OBTENER POR ID ---
 export async function obtenerPromocionPorId(id: number) {
   try {
-    const ahora = new Date();
+    await exigirSesion();
+    const hoy = hoyComoFecha();
     await prisma.promocion.updateMany({
       where: {
         activo: true,
-        fechaFin: { lt: ahora }
+        fechaFin: { lt: hoy } // el último día todavía vale
       },
       data: { activo: false }
     });

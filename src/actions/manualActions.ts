@@ -63,10 +63,10 @@ const manualData: ManualSection[] = [
       
       **1. Búsqueda y Selección de Productos**
       Para comenzar a armar el carrito de compras de un cliente:
-      - **Manualmente:** Escribe el nombre, código o escanea el código de barras en la barra superior que dice "Buscar por nombre, código de barra...".
+      - **Manualmente:** Escribe el nombre, código o escanea el código de barras en la barra superior de búsqueda.
       - **Por Filtros:** Utiliza el botón **Filtrar** si necesitas buscar productos por categoría o características específicas.
       
-      En la lista de resultados, verás información vital de cada producto antes de venderlo: su stock actual (en colores verde o rojo si está bajo), su precio y su fecha de vencimiento. Para sumar un producto al carrito, haz clic en el botón negro **+ Agregar** ubicado a la derecha del precio.
+      En la lista de resultados, verás información vital de cada producto antes de venderlo: su stock actual (en colores verde o rojo si está bajo), su precio y su fecha de vencimiento. Para sumar un producto al carrito, haz clic sobre él. Si se vende por peso, se te pedirán los gramos.
       
       **2. Aplicación de Promociones y Combos**
       Si el cliente desea llevar una oferta o un combo armado:
@@ -82,9 +82,9 @@ const manualData: ManualSection[] = [
       
       **4. Revisión del Carrito y Confirmación de Venta**
       Una vez que hayas agregado todos los productos y promociones:
-      1. Revisa el Carrito de Compra en el panel derecho. Aquí verás el listado de todos los ítems agregados, pudiendo verificar que todo esté correcto.
-      2. Controla los montos en la parte inferior, donde el sistema calculará automáticamente el Subtotal y el Total a cobrar.
-      3. Una vez que el cliente haya realizado el pago, haz clic en el botón grande **✓ CONFIRMAR VENTA**.
+      1. Revisa el Carrito de Compra en el panel derecho. En el celular, tócalo en la barra azul de abajo. Aquí verás el listado de todos los ítems agregados, pudiendo verificar que todo esté correcto.
+      2. Controla los montos en la parte inferior, donde el sistema calculará automáticamente el Total a cobrar.
+      3. Una vez que el cliente haya realizado el pago, haz clic en el botón grande **✓ Confirmar venta**.
       
       ¡Listo! El sistema descontará automáticamente el stock de los productos vendidos y guardará el registro en tu Historial de Ventas.
     `
@@ -100,7 +100,7 @@ const manualData: ManualSection[] = [
       
       **1. Búsqueda y Filtrado de Comprobantes**
       Si necesitas encontrar una venta específica (por ejemplo, ante el reclamo de un cliente o para un arqueo de caja), tienes dos herramientas muy potentes:
-      - **Búsqueda Rápida:** Utiliza la barra superior ("Buscar por ID de venta o CUIT/CUIL...") si ya conoces el número de comprobante (Ej. #V-14) o el documento del cliente al que se le facturó. La tabla se actualizará al instante con los resultados.
+      - **Búsqueda Rápida:** Utiliza la barra superior si ya conoces el número de venta (Ej. #V-14), el nombre del cliente o su CUIT. La tabla se actualizará al instante con los resultados.
       - **Filtrar Fecha:** Si necesitas ver todas las ventas de un día o mes en particular, haz clic en el botón negro **Filtrar Fecha** (ícono de calendario) situado arriba a la derecha.
         1. Se abrirá una ventana emergente donde podrás seleccionar el Año, Mes y Día exactos.
         2. Haz clic en **Aplicar** para ver el listado de ese período, o en el botón rojo **Restablecer** para volver a ver el historial completo.
@@ -121,9 +121,8 @@ const manualData: ManualSection[] = [
       4. En la parte superior verás un resumen claro con el ID, la fecha, la Hora exacta de la transacción y el nombre del Sujeto / Cliente.
       5. Debajo, en el Desglose de Productos, encontrarás una tabla detallando:
          - Qué artículos se llevaron (con su código SKU).
-         - La **CANTIDAD** de unidades.
-         - El **PRECIO DE LISTA** unitario al momento de la venta.
-         - Si se aplicó algún descuento (**PRECIO COBRADO**) y el **SUBTOTAL** de cada línea.
+         - La **CANTIDAD**, en unidades o en peso.
+         - El **PRECIO** al que se vendió y el **SUBTOTAL** de cada línea.
       6. Al finalizar tu revisión, simplemente haz clic en el botón blanco **← Volver** situado en la esquina inferior izquierda para regresar al listado principal.
     `
   },
@@ -295,27 +294,20 @@ const manualData: ManualSection[] = [
       **1. ¿Cómo acceder a la herramienta?**
       Dirígete a la esquina superior derecha de tu pantalla y haz clic en tu Avatar de Usuario (el círculo de color con tu inicial).
       
-      Se desplegará tu menú de perfil. Allí, haz clic en la opción **Recuperación (Backup)** identificada con el ícono de un reloj con una flecha.
+      Se desplegará tu menú de perfil. Allí, haz clic en la opción **Backup**.
       
-      **2. Generar un Nuevo Backup (Crear Copia)**
-      Si estás por hacer un cambio grande en el inventario o simplemente quieres resguardar tus datos al final del día, puedes forzar la creación de un respaldo manual:
-      1. Al abrir la ventana de Recuperación de Backup, ubícate en la primera sección superior llamada "Generar nuevo backup".
-      2. Haz clic en el botón verde **Crear Backup** (ícono de nube).
-      3. El sistema recopilará toda tu información actual y generará un archivo seguro con toda la informacion.
+      **2. Guardar una copia**
+      Si estás por hacer un cambio grande en el inventario, o simplemente quieres resguardar tus datos al final del día:
+      1. Haz clic en el botón verde **Descargar backup**.
+      2. Se descargará un archivo con la fecha y la hora en el nombre (Ej. GestionAR_Backup_17-03-2026_18-20.json).
+      3. Guárdalo en un lugar seguro, como un pendrive o la nube. El sistema no guarda copias por su cuenta: la única es la que descargas.
       
-      **3. Restaurar un Backup del Historial**
-      GestionAR guarda copias de tu información (tanto las automáticas como las que creas manualmente). Para volver a uno de estos puntos de guardado:
-      1. En la misma ventana, dirígete a la sección central: "Cargar el último backup (Automático)".
-      2. Haz clic en el menú desplegable. Allí verás una lista de los archivos guardados, con la fecha y hora exacta de su creación (Ej. GestionAR_Backup_17-03-2026_18-20.json).
-      3. Selecciona la fecha y hora a la cual deseas que el sistema regrese.
-      4. Haz clic en el botón negro **Restaurar** para aplicar los datos de esa copia de seguridad.
+      La copia incluye productos, clientes, ventas, promociones y proveedores. No incluye los usuarios.
       
-      **4. Cargar un Archivo Manual (Subir archivo JSON)**
-      Si acostumbras a descargar tus copias de seguridad y guardarlas en tu propia computadora o en un pendrive, puedes subirlas manualmente:
-      1. Dirígete a la sección inferior de la ventana, llamada "Subir archivo JSON".
-      2. Haz clic en el botón gris **Seleccionar archivo**.
-      3. Se abrirá el explorador de archivos de tu computadora. Busca tu archivo de backup, selecciónalo y ábrelo.
-      4. El sistema leerá el archivo y comenzará el proceso de restauración inmediatamente.
+      **3. Restaurar una copia**
+      Atención: al restaurar se borra todo lo que hay cargado en ese momento y se reemplaza por lo que dice el archivo. No se puede deshacer, así que descarga antes una copia de lo actual.
+      1. En la sección "Restaurar una copia", elige el archivo que descargaste.
+      2. Haz clic en el botón rojo **Borrar lo actual y restaurar**.
     `
   },
   {

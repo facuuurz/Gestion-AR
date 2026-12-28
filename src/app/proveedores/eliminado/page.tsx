@@ -1,11 +1,14 @@
+import { sesionDePagina } from "@/lib/permisos";
 import { ArrowLeft, Building2, Hash, Mail, Phone, User } from "lucide-react";
 import Link from "next/link";
 
-export default function DeletedSupplierPage({
-  searchParams,
+export default async function DeletedSupplierPage({
+  searchParams: parametros,
 }: {
-  searchParams: { razonSocial?: string; codigo?: string; contacto?: string; telefono?: string; email?: string };
+  searchParams: Promise<{ razonSocial?: string; codigo?: string; contacto?: string; telefono?: string; email?: string }>;
 }) {
+  await sesionDePagina("admin");
+  const searchParams = await parametros;
   const razonSocial = searchParams.razonSocial || "Proveedor Desconocido";
   const codigo = searchParams.codigo || "-";
   const contacto = searchParams.contacto || "-";

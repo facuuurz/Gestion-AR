@@ -7,7 +7,7 @@ import ForgotPasswordModal from "@/app/login/ForgotPasswordModal";
 import { Loader2, Lock, User } from "lucide-react";
 
 export default function LoginForm() {
-  const [state, action, isPending] = useActionState(login, null as { error?: string } | null);
+  const [state, action, isPending] = useActionState<Awaited<ReturnType<typeof login>> | null, FormData>(login, null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const searchParams = useSearchParams();
   const urlMessage = searchParams.get("message");
@@ -16,6 +16,12 @@ export default function LoginForm() {
     <>
       <form action={action} className="space-y-6">
         
+        {searchParams.has("vencida") && !state?.error && (
+          <div role="status" className="bg-amber-50 text-amber-800 p-3 rounded-lg border border-amber-200 text-sm font-medium text-center">
+            Tu sesión venció. Volvé a iniciar sesión.
+          </div>
+        )}
+
         {urlMessage && (
           <div className="bg-green-50 text-green-700 p-3 rounded-lg border border-green-200 text-sm font-medium text-center shadow-sm">
             {urlMessage}
@@ -34,6 +40,9 @@ export default function LoginForm() {
               type="text"
               id="username"
               name="username"
+              autoComplete="username"
+              autoCapitalize="none"
+              defaultValue={state?.username}
               required
               className="block w-full pl-10 pr-3 py-3 border border-gray-200 rounded-xl text-sm placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-black focus:border-black transition-all duration-200"
               placeholder="admin ó tu@email.com"
@@ -53,6 +62,7 @@ export default function LoginForm() {
               type="password"
               id="password"
               name="password"
+              autoComplete="current-password"
               required
               className="block w-full pl-10 pr-3 py-3 border border-gray-200 rounded-xl text-sm placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-black focus:border-black transition-all duration-200"
               placeholder="••••••••"

@@ -1,8 +1,9 @@
-import { getSession } from "@/lib/session";
+import { sesionDePagina } from "@/lib/permisos";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, User, Key, ShoppingCart, Calendar, Mail, Building, Clock, ShieldCheck, Phone, MapPin, Hash, CreditCard } from "lucide-react";
 import { prisma } from "@/lib/prisma";
+import { DATOS_PUBLICOS } from "@/lib/usuario-publico";
 
 // For Next.js 14 params are synchronous but in recent versions it can be a Promise
 // So we use standard Next.js 14 Page props or modern ones
@@ -11,12 +12,8 @@ interface PageProps {
 }
 
 export default async function EmpleadoDetallePage({ params }: PageProps) {
-  const session = await getSession();
+  const session = await sesionDePagina("admin");
   const awaitedParams = await params;
-
-  if (!session || (session.role !== "ADMIN" && session.role !== "SUPERADMIN")) {
-    redirect("/");
-  }
 
   const employeeId = parseInt(awaitedParams.id, 10);
 
@@ -24,20 +21,24 @@ export default async function EmpleadoDetallePage({ params }: PageProps) {
     redirect("/empleados");
   }
 
-  const empleado = await (prisma.user as any).findUnique({
+  const empleado = await prisma.user.findUnique({
     where: { id: employeeId },
-    include: {
+    select: {
+      ...DATOS_PUBLICOS,
       createdBy: {
         select: { id: true, name: true, username: true, role: true, localName: true, address: true, phone: true }
       }
     }
   });
 
-  if (!empleado) {
+  // Un administrador ve solo a los usuarios que creó él, igual que en la lista.
+  const puedeVerlo =
+    session.role === "SUPERADMIN" || empleado?.createdById === session.userId || empleado?.id === session.userId;
+  if (!empleado || !puedeVerlo) {
     redirect("/empleados");
   }
 
-  const cantidadVentas = await (prisma.venta as any).count({
+  const cantidadVentas = await prisma.venta.count({
     where: { userId: employeeId }
   });
 

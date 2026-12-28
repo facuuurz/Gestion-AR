@@ -1,21 +1,24 @@
 import type { NextConfig } from "next";
 
-// This helps invalidate sessions across restarts in development when JWT_SECRET_KEY is missing
-const getDevelopmentSecret = () => {
-  if (process.env.JWT_SECRET_KEY) return process.env.JWT_SECRET_KEY;
-  if (process.env.NODE_ENV === "production") return "gestionar-super-secret-key";
-  return Math.random().toString(36).substring(2) + Date.now().toString(36);
-};
+const cabecerasDeSeguridad = [
+  // Que ningún otro sitio pueda mostrar la app adentro de un marco para robar clics.
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  // El enlace de recuperación lleva un token en la dirección: no se comparte con otros sitios.
+  { key: "Referrer-Policy", value: "same-origin" },
+  { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=()" },
+];
 
 const nextConfig: NextConfig = {
-  env: {
-    RUNTIME_JWT_SECRET: getDevelopmentSecret(),
-  },
-  /* config options here */
+  poweredByHeader: false,
   experimental: {
     serverActions: {
-      bodySizeLimit: '5mb',
+      bodySizeLimit: "5mb",
     },
+  },
+  async headers() {
+    return [{ source: "/:path*", headers: cabecerasDeSeguridad }];
   },
 };
 

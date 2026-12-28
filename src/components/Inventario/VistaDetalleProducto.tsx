@@ -1,3 +1,4 @@
+import { umbralStockBajo } from "@/lib/unidades";
 import Link from "next/link";
 import EstadoStockBadge from "@/components/Inventario/ui/EstadoStockBadge";
 import InfoCard from "@/components/Inventario/ui/InfoCard";
@@ -30,7 +31,7 @@ export default function VistaDetalleProducto({ producto }: VistaDetalleProductoP
   }).format(Number(producto.precio));
 
   // 3. Lógica de Semáforo Stock (Ajustada para peso)
-  const umbralBajo = producto.esPorPeso ? 1000 : 20;
+  const umbralBajo = umbralStockBajo(producto.esPorPeso);
   const maxBarra = producto.esPorPeso ? 10000 : 200;
   const porcentajeStock = Math.min((producto.stock / maxBarra) * 100, 100);
 

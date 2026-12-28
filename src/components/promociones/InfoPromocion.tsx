@@ -1,3 +1,6 @@
+import { hoyComoFecha } from "@/lib/fechas";
+import { cantidadConUnidad } from "@/lib/unidades";
+
 // Helpers
 const formatCurrency = (amount: number) => {
   return new Intl.NumberFormat("es-AR", {
@@ -7,13 +10,8 @@ const formatCurrency = (amount: number) => {
   }).format(amount);
 };
 
-const formatDate = (date: Date) => {
-  return new Intl.DateTimeFormat("es-AR", {
-    day: "2-digit",
-    month: "long",
-    year: "numeric",
-  }).format(date);
-};
+const formatDate = (date: Date) =>
+  new Intl.DateTimeFormat("es-AR", { day: "2-digit", month: "long", year: "numeric", timeZone: "UTC" }).format(date);
 
 interface Props {
   promocion: any; // O el tipo específico si lo tienes definido (PromocionData)
@@ -21,7 +19,7 @@ interface Props {
 
 export default function InfoPromocion({ promocion }: Props) {
   // Lógica de estado (Activa/Vencida/Programada)
-  const hoy = new Date();
+  const hoy = hoyComoFecha();
   const fechaFin = new Date(promocion.fechaFin);
   const fechaInicio = new Date(promocion.fechaInicio);
   
@@ -32,7 +30,11 @@ export default function InfoPromocion({ promocion }: Props) {
   let estadoColor = "bg-green-50 text-green-700 border-green-200 dark:bg-green-900/20 dark:text-green-400 dark:border-green-800";
   let estadoIcon = "check";
 
-  if (esVencida) {
+  if (!promocion.activo && !esVencida) {
+    estadoLabel = "Inactiva";
+    estadoColor = "bg-neutral-100 text-neutral-600 border-neutral-200";
+    estadoIcon = "block";
+  } else if (esVencida) {
     estadoLabel = "Vencida";
     estadoColor = "bg-red-50 text-red-700 border-red-200 dark:bg-red-900/20 dark:text-red-400 dark:border-red-800";
     estadoIcon = "event_busy";
@@ -97,9 +99,9 @@ export default function InfoPromocion({ promocion }: Props) {
                           </div>
                           </div>
                           <div className="flex items-center gap-4">
-                          <span className="text-xs text-slate-500 dark:text-slate-400 uppercase hidden sm:block">Unidades</span>
-                          <div className="bg-slate-50 dark:bg-slate-700 px-3 py-1 rounded border border-slate-200 dark:border-slate-600 text-sm font-medium text-slate-900 dark:text-white">
-                              {item.cantidad}
+                          <span className="text-xs text-slate-500 dark:text-slate-400 uppercase hidden sm:block">Cantidad</span>
+                          <div className="shrink-0 whitespace-nowrap bg-slate-50 dark:bg-slate-700 px-3 py-1 rounded border border-slate-200 dark:border-slate-600 text-sm font-medium text-slate-900 dark:text-white">
+                              {cantidadConUnidad(item.cantidad, item.producto.esPorPeso)}
                           </div>
                           </div>
                       </div>

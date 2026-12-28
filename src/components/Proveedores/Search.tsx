@@ -17,6 +17,7 @@ export default function Search({ placeholder }: { placeholder: string }) {
       params.delete("query");
     }
     
+    params.delete("page"); // la búsqueda nueva arranca en la primera página
     replace(`${pathname}?${params.toString()}`);
   }, 300);
 

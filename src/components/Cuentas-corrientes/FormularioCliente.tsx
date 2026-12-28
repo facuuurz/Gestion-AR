@@ -274,7 +274,7 @@ export default function FormularioCliente({ actionFunc, initialData }: Formulari
           
           <button 
             type="submit" 
-            disabled={isPending}
+            disabled={isPending || state.success}
             className={`hover:cursor-pointer w-full md:w-auto h-10 px-4 rounded-lg text-sm font-bold text-white flex items-center justify-center gap-2 transition-all duration-300 hover:scale-105 active:scale-95 shadow-sm hover:shadow-md
               ${isPending ? 'bg-neutral-500 cursor-not-allowed' : 'bg-neutral-800 hover:bg-black dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-white'}
             `}

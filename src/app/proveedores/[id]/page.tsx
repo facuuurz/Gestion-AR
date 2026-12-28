@@ -1,3 +1,4 @@
+import { sesionDePagina } from "@/lib/permisos";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 
@@ -7,6 +8,7 @@ import InfoProveedor from "@/components/Proveedores/InfoProveedor";
 import TablaProductosAsociados from "@/components/Proveedores/TablaProductosAsociados";
 
 export default async function DetalleProveedorPage({ params }: { params: Promise<{ id: string }> }) {
+  await sesionDePagina();
   const { id } = await params;
   const idNumerico = parseInt(id);
 

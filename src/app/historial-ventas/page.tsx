@@ -1,27 +1,34 @@
 import { obtenerHistorialVentas } from "@/actions/ventas";
 import HistorialVentas from "@/components/Historial/HistorialVentas";
-import { getSession } from "@/lib/session";
+import { esAdministrador, sesionDePagina } from "@/lib/permisos";
 import { prisma } from "@/lib/prisma";
 
-export default async function HistorialPage({ searchParams }: { searchParams: Promise<{ empleado?: string }> }) {
-  const session = await getSession();
-  const isAdmin = session?.role === "ADMIN" || session?.role === "SUPERADMIN";
-  
-  const awaitedSearchParams = await searchParams;
-  const empleadoId = awaitedSearchParams.empleado ? parseInt(awaitedSearchParams.empleado, 10) : undefined;
-  const ventas = await obtenerHistorialVentas(empleadoId);
+type Parametros = Partial<Record<"empleado" | "q" | "anio" | "mes" | "dia" | "pagina", string>>;
 
-  let empleadoNombre = null;
-  if (empleadoId) {
-    const empleado = await (prisma.user as any).findUnique({ where: { id: empleadoId } });
-    if (empleado) empleadoNombre = empleado.name || empleado.username;
-  }
+const entero = (texto?: string) => (texto && /^\d{1,9}$/.test(texto) ? Number(texto) : undefined);
+
+export default async function HistorialPage({ searchParams }: { searchParams: Promise<Parametros> }) {
+  const params = await searchParams;
+  const empleadoId = entero(params.empleado);
+
+  const [session, historial, empleado] = await Promise.all([
+    sesionDePagina(),
+    obtenerHistorialVentas({
+      empleadoId,
+      busqueda: typeof params.q === "string" ? params.q : undefined,
+      anio: entero(params.anio),
+      mes: entero(params.mes),
+      dia: entero(params.dia),
+      pagina: entero(params.pagina),
+    }),
+    empleadoId ? prisma.user.findUnique({ where: { id: empleadoId }, select: { name: true, username: true } }) : null,
+  ]);
 
   return (
-    <HistorialVentas 
-      ventasIniciales={ventas} 
-      isAdmin={isAdmin} 
-      empleadoNombre={empleadoNombre}
+    <HistorialVentas
+      {...historial}
+      isAdmin={esAdministrador(session)}
+      empleadoNombre={empleado && (empleado.name || empleado.username)}
     />
   );
 }

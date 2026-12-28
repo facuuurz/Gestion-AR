@@ -1,191 +1,139 @@
-import Link from "next/link"
+import { sesionDePagina } from "@/lib/permisos";
+import Link from "next/link";
 import { obtenerMetricasDashboard } from "@/actions/dashboard";
+import { formatearDiaLargo, formatearFecha, formatearFechaHora } from "@/lib/fechas";
+import { pesos } from "@/lib/unidades";
 
-const formatCurrency = (amount: number) => {
-  return new Intl.NumberFormat("es-AR", {
-    style: "currency",
-    currency: "ARS",
-    minimumFractionDigits: 0,
-  }).format(Math.abs(amount));
-};
+const plural = (n: number, uno: string, varios: string) => `${n.toLocaleString("es-AR")} ${n === 1 ? uno : varios}`;
+
+const TARJETA = "rounded-xl bg-white border border-[#ededed]";
 
 export default async function Panel() {
+  await sesionDePagina();
+  const m = await obtenerMetricasDashboard();
+  const ahora = new Date();
+  const dia = formatearDiaLargo(ahora);
 
-  const metricas = await obtenerMetricasDashboard();
+  if (!m) {
+    return (
+      <div className="max-w-xl mx-auto px-4 py-20 text-center">
+        <span className="material-symbols-outlined text-5xl text-neutral-400">cloud_off</span>
+        <h1 className="text-xl font-bold mt-3">No se pudo cargar el Panel</h1>
+        <p className="text-neutral-500 mt-1">Hubo un problema con la base de datos. Recargá la página en un momento.</p>
+        <Link href="/ventas" className="inline-flex h-11 items-center mt-6 px-5 rounded-lg bg-black text-white font-bold">Ir a Ventas</Link>
+      </div>
+    );
+  }
+
+  const modulos = [
+    { href: "/inventario", icono: "inventory_2", nombre: "Inventario", dato: plural(m.totalProductos, "producto", "productos") },
+    { href: "/cuentas-corrientes", icono: "account_balance_wallet", nombre: "Cuentas corrientes", dato: plural(m.totalClientes, "cliente", "clientes") },
+    { href: "/promociones", icono: "local_offer", nombre: "Promociones", dato: plural(m.promocionesActivas, "activa", "activas") },
+    { href: "/proveedores", icono: "local_shipping", nombre: "Proveedores", dato: plural(m.totalProveedores, "activo", "activos") },
+    { href: "/historial-ventas", icono: "receipt_long", nombre: "Historial", dato: "Todas las ventas" },
+    m.esAdmin
+      ? { href: "/estadisticas", icono: "monitoring", nombre: "Estadísticas", dato: "Cómo viene el negocio" }
+      : { href: "/manual", icono: "menu_book", nombre: "Manual", dato: "Cómo se usa" },
+  ];
+
+  const avisos = [
+    { cantidad: m.sinStock, href: "/inventario?stock=none", icono: "block", color: "text-red-700 bg-red-50", texto: plural(m.sinStock, "producto sin stock", "productos sin stock") },
+    { cantidad: m.vencidos, href: "/inventario?sort=vencimiento-asc", icono: "event_busy", color: "text-red-700 bg-red-50", texto: plural(m.vencidos, "producto vencido", "productos vencidos") },
+    { cantidad: m.porVencer, href: "/inventario?stock=expiring&sort=vencimiento-asc", icono: "event", color: "text-orange-700 bg-orange-50", texto: `${plural(m.porVencer, "producto vence", "productos vencen")} esta semana` },
+    { cantidad: m.stockBajo, href: "/inventario?stock=low&sort=stock-asc", icono: "warning", color: "text-orange-700 bg-orange-50", texto: `${plural(m.stockBajo, "producto", "productos")} con poco stock` },
+    { cantidad: m.deudores, href: "/cuentas-corrientes?estado=Deudor&sort=saldo-asc", icono: "account_balance_wallet", color: "text-blue-700 bg-blue-50", texto: `${plural(m.deudores, "cliente debe", "clientes deben")} ${pesos(m.deudaTotal)}` },
+  ].filter((a) => a.cantidad > 0);
+
+  const hoyTexto = formatearFecha(ahora);
 
   return (
-    <div className="px-4 sm:px-10 md:px-20 lg:px-40 flex flex-1 justify-center py-8">
-      <div className="layout-content-container flex flex-col max-w-7xl flex-1">
+    <div className="w-full max-w-7xl mx-auto px-4 sm:px-8 py-6 lg:py-8 flex flex-col gap-5 lg:gap-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Hola, {m.nombre}</h1>
+          <p className="text-neutral-500 mt-1">{dia.charAt(0).toUpperCase() + dia.slice(1)}</p>
+        </div>
+        <Link
+          href="/ventas"
+          className="flex items-center justify-center gap-2 h-14 px-8 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-lg font-bold transition-colors"
+        >
+          <span className="material-symbols-outlined">shopping_cart</span>
+          Nueva venta
+        </Link>
+      </div>
 
-        {/* --- CABECERA DEL PANEL --- */}
-        <div className="flex flex-wrap justify-between items-end gap-3 px-4 pb-8">
-          <div className="flex min-w-72 flex-col gap-2">
-            <h1 className="text-primary dark:text-white text-4xl sm:text-5xl font-bold leading-tight tracking-[-0.033em]">
-              Bienvenido a GestionAR
-            </h1>
-            <p className="text-neutral-500 dark:text-neutral-400 text-lg font-normal">
-              Aquí está lo que sucede en tu negocio hoy.
+      <nav aria-label="Módulos" className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+        {modulos.map(({ href, icono, nombre, dato }) => (
+          <Link key={href} href={href} className={`${TARJETA} p-4 flex flex-col gap-3 hover:border-neutral-400 active:bg-neutral-50 transition-colors`}>
+            <span className="material-symbols-outlined text-[26px] text-neutral-700">{icono}</span>
+            <span>
+              <span className="block font-bold leading-tight">{nombre}</span>
+              <span className="block text-sm text-neutral-500 mt-0.5">{dato}</span>
+            </span>
+          </Link>
+        ))}
+      </nav>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 lg:gap-6 items-start">
+        <section className={`${TARJETA} lg:col-span-2 overflow-hidden`} aria-label="Ventas">
+          <div className="p-5 border-b border-[#ededed]">
+            <h2 className="text-sm font-medium text-neutral-500">{m.esAdmin ? "Vendido hoy" : "Tus ventas de hoy"}</h2>
+            <p className="text-3xl sm:text-4xl font-bold tracking-tight mt-1 tabular-nums">{pesos(m.hoy.total)}</p>
+            <p className="text-sm text-neutral-500 mt-1">
+              {m.hoy.cantidad === 0 ? "Todavía no hay ventas" : plural(m.hoy.cantidad, "venta", "ventas")}
+              {m.ayer.cantidad > 0 && `. Ayer: ${pesos(m.ayer.total)} en ${plural(m.ayer.cantidad, "venta", "ventas")}`}
             </p>
           </div>
-        </div>
 
-        {/* --- GRID DE TARJETAS --- */}
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-6 gap-6 p-4">
+          <div className="flex items-center justify-between px-5 pt-4 pb-1">
+            <h3 className="font-bold">Últimas ventas</h3>
+            <Link href="/historial-ventas" className="text-sm font-medium text-blue-700 hover:underline py-2">Ver todas</Link>
+          </div>
+          {m.ultimasVentas.length === 0 ? (
+            <p className="px-5 pb-6 pt-2 text-neutral-500">Cuando registres una venta, va a aparecer acá.</p>
+          ) : (
+            <ul className="divide-y divide-[#ededed]">
+              {m.ultimasVentas.map((v) => {
+                const [fecha, hora] = formatearFechaHora(v.fecha).split(", ");
+                return (
+                  <li key={v.id}>
+                    <Link prefetch={false} href={`/historial-ventas/${v.id}`} className="flex items-center justify-between gap-4 px-5 py-3 hover:bg-neutral-50 transition-colors">
+                      <span className="min-w-0">
+                        <span className="block font-medium truncate">{v.cliente}</span>
+                        <span className="block text-sm text-neutral-500">#V-{v.id}, {fecha === hoyTexto ? `hoy ${hora}` : `${fecha} ${hora}`}</span>
+                      </span>
+                      <span className="font-bold shrink-0 tabular-nums">{pesos(v.total)}</span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
 
-          {/* Tarjeta: Venta */}
-          <Link
-            className="xl:col-span-2 group flex flex-col rounded-xl bg-white dark:bg-[#222] border border-[#ededed] dark:border-[#333] overflow-hidden hover:shadow-xl hover:border-primary/20 transition-all duration-300 transform hover:-translate-y-1"
-            href="/ventas"
-          >
-            <div className="relative w-full h-48 bg-cover bg-center" style={{ backgroundImage: `url('https://lh3.googleusercontent.com/aida-public/AB6AXuAor2_y2nb9-anaEp92zSpzkodj1DBI0oiLvg0XIsnGFOmTrOWvmSBCVsiAStpmzuQs7cIj1HIPTd-XuvfyYdttg-96vAWHF4l-N14VntKcyclhzQs5rhX436MGRv3PF0XsOaRalyKKbyq3H8dswShgNhHKRLzdacARpgSpLz5m3Jfe6o11JFjyvv7qOLOw6mnkO8ofBhSg9008fzMurDvJfb2MJygMJJZrEziK9zzq20iE_J2RieR3dJsmvZTMYWrAAh4p7D6j03tk')` }}>              <div className="absolute inset-0 from-black/60 to-transparent"></div>
-              <div className="absolute bottom-4 left-4">
-                <span className="inline-flex items-center rounded-full bg-indigo-500/90 backdrop-blur-sm px-2.5 py-0.5 text-xs font-bold text-white">
-                  <span className="material-symbols-outlined text-[14px] mr-1">point_of_sale</span> Caja Abierta
-                </span>
-              </div>
-            </div>
-            <div className="flex flex-col flex-1 p-5">
-              <div className="flex justify-between items-start mb-2">
-                <p className="text-primary dark:text-white text-xl font-bold group-hover:text-blue-600 transition-colors">Venta</p>
-                <span className="material-symbols-outlined text-neutral-400">shopping_cart</span>
-              </div>
-              <p className="text-neutral-500 dark:text-neutral-400 text-sm mb-4">Genera ventas de productos, tickets y facturación rápida.</p>
-              <div className="mt-auto pt-4 border-t border-[#ededed] dark:border-[#333] flex items-center justify-between">
-                <p className="text-primary dark:text-white text-sm font-bold">Nueva Venta</p>
-                <span className="material-symbols-outlined text-[20px]">arrow_forward</span>
-              </div>
-            </div>
-          </Link>
-
-          {/* Tarjeta: Stock */}
-          <Link className="xl:col-span-2 group flex flex-col rounded-xl bg-white dark:bg-[#222] border border-[#ededed] dark:border-[#333] overflow-hidden hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1" href="/inventario">
-            <div className="relative w-full h-48 bg-cover bg-center" style={{ backgroundImage: `url('https://lh3.googleusercontent.com/aida-public/AB6AXuCXdzopWsFirwytLlZdQ2T-VwLsDDHyQrPIXFjPNZnOmM84yF8_-rztmm7J9WHEJZkRgfPAPwNOmtbYjBQwjgd-iskl6vwfx-LNc0b4z2lwUfaRCoZlLoSGH1EbAwphJI4_kSTJSPV0bbVRYgrYXN_1Loi9tr-B3cmLbp65nVO7EjQxXaLrMDDVwaK18G02jeFv4JW2ChVfp2YinqBHcWwu5W5t0JjtIE14DN6ilDaDKp-bpIMNdO3-uPc5K_aW7JPMNeNVC33jiygJ')` }}>
-              <div className="absolute inset-0  from-black/60 to-transparent"></div>
-              <div className="absolute bottom-4 left-4">
-                {metricas.totalProductos === 0 ? (
-                  <span className="inline-flex items-center rounded-full bg-neutral-500/90 backdrop-blur-sm px-2.5 py-0.5 text-xs font-bold text-white">
-                    <span className="material-symbols-outlined text-[14px] mr-1">inventory</span> Sin productos
-                  </span>
-                ) : metricas.stockTotal === 0 ? (
-                  <span className="inline-flex items-center rounded-full bg-red-600/90 backdrop-blur-sm px-2.5 py-0.5 text-xs font-bold text-white">
-                    <span className="material-symbols-outlined text-[14px] mr-1">block</span> Sin Stock Disponible
-                  </span>
-                ) : metricas.productosStockBajo > 0 ? (
-                  <span className="inline-flex items-center rounded-full bg-orange-500/90 backdrop-blur-sm px-2.5 py-0.5 text-xs font-bold text-white">
-                    <span className="material-symbols-outlined text-[14px] mr-1">warning</span> Alerta de Stock Bajo
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center rounded-full bg-green-500/90 backdrop-blur-sm px-2.5 py-0.5 text-xs font-bold text-white">
-                    <span className="material-symbols-outlined text-[14px] mr-1">check_circle</span> Stock Estable
-                  </span>
-                )}
-              </div>
-            </div>
-            <div className="p-5 flex-1 flex flex-col">
-              <div className="flex justify-between items-start mb-2">
-                <p className="text-primary dark:text-white text-xl font-bold group-hover:text-blue-600 transition-colors">Inventario</p>
-                <span className="material-symbols-outlined text-neutral-400">inventory_2</span>
-              </div>
-              <p className="text-neutral-500 dark:text-neutral-400 text-sm mb-4">Gestiona inventario, almacenes y seguimiento en tiempo real.</p>
-              <div className="mt-auto pt-4 border-t border-[#ededed] dark:border-[#333] flex items-center justify-between">
-                <p className="text-primary dark:text-white text-sm font-bold">
-                  {metricas.totalProductos} Ítems Totales
-                </p>
-                <span className="material-symbols-outlined text-[20px]">arrow_forward</span>
-              </div>
-            </div>
-          </Link>
-
-          {/* Tarjeta: Cuentas Corrientes */}
-          <Link
-            className="xl:col-span-2 group flex flex-col rounded-xl bg-white dark:bg-[#222] border border-[#ededed] dark:border-[#333] overflow-hidden hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1"
-            href="/cuentas-corrientes"
-          >
-            <div className="relative w-full h-48 bg-cover bg-center" style={{ backgroundImage: `url('https://lh3.googleusercontent.com/aida-public/AB6AXuDfGMEdhP1OzxBoq3a_Tyj5cRIiEZmDl7qvZxOSQds7H4yNhQPw2QskXNYEMihzDlrz7CWBMWkIxlfehSdgJjj2oNAJjfmlabu6KfBcAYEH9yVVJc6e0ZLDcF5KdDFR7XotN8_qMKMwgUuoyoddurmB82Nt7YIDmlh-3lZ_pxwC9e8b6RHww2RKWqbIk-_iOaET5XR2vbRCUDmevfEpf1szv61Jcia11Xk6Jp2UIJ2Z2_N6ej01Magc5Vk3rFdHwQe30wtUT-2_BvVj')` }}>
-              <div className="absolute inset-0 from-black/60 to-transparent"></div>
-              <div className="absolute bottom-4 left-4">
-                <span className="inline-flex items-center rounded-full bg-blue-500/90 backdrop-blur-sm px-2.5 py-0.5 text-xs font-bold text-white">
-                  <span className="material-symbols-outlined text-[14px] mr-1">pending</span> {metricas.clientesDeudores} Pendientes
-                </span>
-              </div>
-            </div>
-            <div className="p-5 flex-1 flex flex-col">
-              <div className="flex justify-between items-start mb-2">
-                <p className="text-primary dark:text-white text-xl font-bold group-hover:text-blue-600 transition-colors">Cuentas Corrientes</p>
-                <span className="material-symbols-outlined text-neutral-400">account_balance_wallet</span>
-              </div>
-              <p className="text-neutral-500 dark:text-neutral-400 text-sm mb-4">Monitorea saldos de clientes, facturación e historial de pagos.</p>
-              <div className="mt-auto pt-4 border-t border-[#ededed] dark:border-[#333] flex items-center justify-between">
-                <p className="text-primary dark:text-white text-sm font-bold">
-                  {formatCurrency(metricas.deudaTotal)} Pendiente
-                </p>
-                <span className="material-symbols-outlined text-[20px]">arrow_forward</span>
-              </div>
-            </div>
-          </Link>
-
-          {/* Tarjeta: Promociones (Ancha) */}
-          <Link
-            className="xl:col-span-3 group flex flex-col rounded-xl bg-white dark:bg-[#222] border border-[#ededed] dark:border-[#333] overflow-hidden hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1"
-            href="/promociones"
-          >
-            <div className="relative w-full h-48 bg-cover bg-center" style={{ backgroundImage: `url('https://lh3.googleusercontent.com/aida-public/AB6AXuD-TKVWStBi45-oCdf2wdITmTtwKVeBerJWoOI41z6QIJkA17qYci2r9-0z1-_Jc3IuGMtC6ZHqi0L3uFXBfTzTaLX4Bp6z1gFVupxJfyUl1lZAzciEmrqyp0wXunQUFE7orn-iOxhnqqsR-k5IRXCUqvQgt-4gBhW3MwmZp4mu_KF-PtUvMmYpEGm2BLM7XZsYAbBskXvT7BXaPUQaEqS8cBlwzOk_u0uKdWpSce8YoDEniIdpRJ8M0VPWmnuUrNapLdUry1FI4Hgc')` }}>
-              <div className="absolute inset-0 from-black/60 to-transparent"></div>
-              <div className="absolute bottom-4 left-4">
-                {metricas.promocionesActivas > 0 ? (
-                  <span className="inline-flex items-center rounded-full bg-green-500/90 backdrop-blur-sm px-2.5 py-0.5 text-xs font-bold text-white">
-                    <span className="material-symbols-outlined text-[14px] mr-1">bolt</span> Activo Ahora
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center rounded-full bg-neutral-500/90 backdrop-blur-sm px-2.5 py-0.5 text-xs font-bold text-white">
-                    <span className="material-symbols-outlined text-[14px] mr-1">campaign</span> Sin campañas activas
-                  </span>
-                )}
-              </div>
-            </div>
-            <div className="p-5 flex-1 flex flex-col">
-              <div className="flex justify-between items-start mb-2">
-                <p className="text-primary dark:text-white text-xl font-bold group-hover:text-blue-600 transition-colors">Promociones</p>
-                <span className="material-symbols-outlined text-neutral-400">campaign</span>
-              </div>
-              <p className="text-neutral-500 dark:text-neutral-400 text-sm mb-4">Crea descuentos, gestiona campañas y ofertas especiales.</p>
-              <div className="mt-auto pt-4 border-t border-[#ededed] dark:border-[#333] flex items-center justify-between">
-                <p className="text-primary dark:text-white text-sm font-bold">
-                  {metricas.promocionesActivas} Promociones Activas
-                </p>
-                <span className="material-symbols-outlined text-[20px]">arrow_forward</span>
-              </div>
-            </div>
-          </Link>
-
-          {/* Tarjeta: Proveedores (Ancha) */}
-          <Link className="md:col-span-2 xl:col-span-3 group flex flex-col rounded-xl bg-white dark:bg-[#222] border border-[#ededed] dark:border-[#333] overflow-hidden hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1"
-            href="/proveedores">
-
-            <div className="relative w-full h-48 bg-cover bg-center" style={{ backgroundImage: `url('https://plus.unsplash.com/premium_photo-1681488229881-d733064c22cf?q=80&w=746&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D')` }}>
-              <div className="absolute inset-0 from-black/60 to-transparent"></div>
-              <div className="absolute bottom-4 left-4">
-                <span className="inline-flex items-center rounded-full bg-purple-500/90 backdrop-blur-sm px-2.5 py-0.5 text-xs font-bold text-white">
-                  <span className="material-symbols-outlined text-[14px] mr-1">local_shipping</span> En Camino
-                </span>
-              </div>
-            </div>
-            <div className="p-5 flex-1 flex flex-col">
-              <div className="flex justify-between items-start mb-2">
-                <p className="text-primary dark:text-white text-xl font-bold group-hover:text-blue-600 transition-colors">Proveedores</p>
-                <span className="material-symbols-outlined text-neutral-400">local_shipping</span>
-              </div>
-              <p className="text-neutral-500 dark:text-neutral-400 text-sm mb-4">Gestiona proveedores, pedidos y logística de entrega.</p>
-              <div className="mt-auto pt-4 border-t border-[#ededed] dark:border-[#333] flex items-center justify-between">
-                <p className="text-primary dark:text-white text-sm font-bold">
-                  {metricas.totalProveedores} Distribuidores
-                </p>
-                <span className="material-symbols-outlined text-[20px]">arrow_forward</span>
-              </div>
-            </div>
-          </Link>
-        </div>
-
+        <section className={`${TARJETA} overflow-hidden`} aria-label="Para revisar">
+          <h2 className="font-bold px-5 pt-5 pb-3">Para revisar</h2>
+          {avisos.length === 0 ? (
+            <p className="flex items-center gap-2 px-5 pb-5 text-neutral-600">
+              <span className="material-symbols-outlined text-green-700">check_circle</span>
+              Está todo en orden.
+            </p>
+          ) : (
+            <ul className="divide-y divide-[#ededed] border-t border-[#ededed]">
+              {avisos.map((a) => (
+                <li key={a.href}>
+                  <Link href={a.href} className="flex items-center gap-3 px-5 py-3 min-h-14 hover:bg-neutral-50 transition-colors">
+                    <span className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${a.color}`}>
+                      <span className="material-symbols-outlined text-[20px]">{a.icono}</span>
+                    </span>
+                    <span className="grow text-sm font-medium">{a.texto}</span>
+                    <span className="material-symbols-outlined text-neutral-400 text-[20px]">chevron_right</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       </div>
     </div>
   );

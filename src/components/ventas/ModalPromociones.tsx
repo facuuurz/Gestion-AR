@@ -1,22 +1,5 @@
-type ProductoInfo = {
-  id: number;
-  nombre: string;
-  precio: number;
-  stock: number;
-};
-
-type PromoItem = {
-  cantidad: number;
-  producto: ProductoInfo;
-};
-
-// Ajusta esto a tu modelo real si tienes campos extra como 'descuento'
-type Promocion = {
-  id: number;
-  nombre: string;
-  descripcion: string | null;
-  items: PromoItem[];
-};
+import type { PromocionVenta as Promocion } from "@/components/ventas/PantallaVenta";
+import { cantidadConUnidad, pesos } from "@/lib/unidades";
 
 interface Props {
   isOpen: boolean;
@@ -38,7 +21,7 @@ export default function ModalPromociones({ isOpen, onClose, promociones, onSelec
             <span className="material-symbols-outlined text-neutral-800">local_offer</span>
             Seleccionar Promoción
           </h2>
-          <button onClick={onClose} className="text-neutral-500 hover:cursor-pointer">
+          <button type="button" onClick={onClose} aria-label="Cerrar" className="h-11 w-11 -my-2 -mr-2 flex items-center justify-center text-neutral-500">
             <span className="material-symbols-outlined">close</span>
           </button>
         </div>
@@ -49,17 +32,18 @@ export default function ModalPromociones({ isOpen, onClose, promociones, onSelec
             <p className="text-center text-neutral-500 py-10">No hay promociones activas.</p>
           ) : (
             promociones.map((promo) => (
-              <div 
-                key={promo.id} 
+              <button
+                type="button"
+                key={promo.id}
                 onClick={() => onSelect(promo)}
-                className="group cursor-pointer border border-[#ededed] dark:border-[#333] rounded-lg p-4 hover:border-indigo-500 dark:hover:border-indigo-500 hover:shadow-md transition-all bg-white dark:bg-[#151a25]"
+                className="group w-full text-left cursor-pointer border border-[#ededed] dark:border-[#333] rounded-lg p-4 hover:border-indigo-500 dark:hover:border-indigo-500 hover:shadow-md transition-all bg-white dark:bg-[#151a25]"
               >
-                <div className="flex justify-between items-start mb-1">
+                <div className="flex justify-between items-start gap-3 mb-1">
                   <h3 className="font-bold text-gray-900 dark:text-white text-lg group-hover:text-indigo-500 transition-colors">
                     {promo.nombre}
                   </h3>
-                  <span className="bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300 text-xs px-2 py-1 rounded font-bold">
-                    {promo.items.length} Productos
+                  <span className="bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300 text-sm px-2 py-1 rounded font-bold shrink-0">
+                    {pesos(promo.precio)}
                   </span>
                 </div>
                 
@@ -69,16 +53,16 @@ export default function ModalPromociones({ isOpen, onClose, promociones, onSelec
 
                 {/* Resumen de productos que incluye */}
                 <div className="text-xs text-neutral-600 dark:text-neutral-400 bg-[#f9f9f9] dark:bg-[#101622] p-2 rounded">
-                  <ul className="grid grid-cols-2 gap-x-4 gap-y-1">
+                  <ul className="grid sm:grid-cols-2 gap-x-4 gap-y-1">
                     {promo.items.map((item, idx) => (
                       <li key={idx} className="flex gap-1">
-                        <span className="font-bold">{item.cantidad}x</span> 
+                        <span className="font-bold">{cantidadConUnidad(item.cantidad, item.producto.esPorPeso)}</span> 
                         <span className="truncate">{item.producto.nombre}</span>
                       </li>
                     ))}
                   </ul>
                 </div>
-              </div>
+              </button>
             ))
           )}
         </div>

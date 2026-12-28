@@ -1,204 +1,117 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { getLocalBackups, restoreLocalBackup, restoreFromBackup } from "@/actions/restore";
-import { generarBackupLocal } from "@/actions/backup";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { restoreFromBackup } from "@/actions/restore";
 
-interface BackupRestoreModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  role?: string;
+type Mensaje = { texto: string; ok: boolean };
+
+const TAMANIO_MAXIMO = 4 * 1024 * 1024; // lo que acepta el servidor en un pedido
+
+export default function BackupRestoreModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
+  return isOpen ? <Contenido onClose={onClose} /> : null;
 }
 
-export default function BackupRestoreModal({ isOpen, onClose, role }: BackupRestoreModalProps) {
-  const [backups, setBackups] = useState<string[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [selectedBackup, setSelectedBackup] = useState<string>("");
-  const [message, setMessage] = useState<{ text: string; type: "success" | "error" } | null>(null);
-  const [creatingBackup, setCreatingBackup] = useState(false);
+function Contenido({ onClose }: { onClose: () => void }) {
+  const router = useRouter();
+  const [mensaje, setMensaje] = useState<Mensaje | null>(null);
+  const [descargando, setDescargando] = useState(false);
+  const [restaurando, setRestaurando] = useState(false);
+  const [archivo, setArchivo] = useState<File | null>(null);
 
-  useEffect(() => {
-    if (isOpen) {
-      loadBackups();
-    } else {
-      setMessage(null);
-      setSelectedBackup("");
-    }
-  }, [isOpen]);
-
-  const loadBackups = async () => {
-    const result = await getLocalBackups();
-    if (result.success && result.backups) {
-      setBackups(result.backups);
-      if (result.backups.length > 0) {
-        setSelectedBackup(result.backups[0]); // Seleccionar el más reciente por defecto
-      }
-    }
-  };
-
-  const handleRestoreServer = async () => {
-    if (!selectedBackup) return;
-    setLoading(true);
-    setMessage(null);
-
-    const res = await restoreLocalBackup(selectedBackup);
-    if (res.success) {
-      setMessage({ text: res.message, type: "success" });
-    } else {
-      setMessage({ text: res.message, type: "error" });
-    }
-    setLoading(false);
-  };
-
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    setLoading(true);
-    setMessage(null);
-
+  const descargar = async () => {
+    setDescargando(true);
+    setMensaje(null);
     try {
-      const reader = new FileReader();
-      reader.onload = async (event) => {
-        const content = event.target?.result as string;
-        if (content) {
-          const res = await restoreFromBackup(content);
-          if (res.success) {
-            setMessage({ text: res.message, type: "success" });
-          } else {
-            setMessage({ text: res.message, type: "error" });
-          }
-        }
-      };
-      reader.readAsText(file);
-    } catch (err) {
-      setMessage({ text: "Error leyendo el archivo", type: "error" });
+      const res = await fetch("/api/backup");
+      if (!res.ok) throw new Error();
+      const nombre = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ?? "GestionAR_Backup.json";
+      const url = URL.createObjectURL(await res.blob());
+      const enlace = document.createElement("a");
+      enlace.href = url;
+      enlace.download = nombre;
+      enlace.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      setMensaje({ texto: `Se descargó ${nombre}. Guardalo en un lugar seguro.`, ok: true });
+    } catch {
+      setMensaje({ texto: "No se pudo descargar el backup. Probá de nuevo.", ok: false });
     } finally {
-      setLoading(false);
+      setDescargando(false);
     }
   };
 
-  const handleCreateBackup = async () => {
-    setCreatingBackup(true);
-    setMessage(null);
+  const restaurar = async () => {
+    if (!archivo) return;
+    setRestaurando(true);
+    setMensaje(null);
     try {
-      const res = await generarBackupLocal();
+      const res = await restoreFromBackup(await archivo.text());
+      setMensaje({ texto: res.message, ok: res.success });
       if (res.success) {
-        setMessage({ text: res.message, type: "success" });
-        // Recargar la lista de backups para que aparezca el nuevo
-        await loadBackups();
-      } else {
-        setMessage({ text: res.message, type: "error" });
+        setArchivo(null);
+        router.refresh();
       }
     } catch {
-      setMessage({ text: "Error al crear el backup.", type: "error" });
+      setMensaje({ texto: "Se cortó la conexión. Recargá la página y revisá tus datos antes de reintentar.", ok: false });
     } finally {
-      setCreatingBackup(false);
+      setRestaurando(false);
     }
   };
 
-  if (!isOpen) return null;
+  const ocupado = descargando || restaurando;
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4 animate-in fade-in">
-      <div className="bg-white dark:bg-[#1f1f1f] rounded-xl shadow-xl p-6 w-full max-w-2xl flex flex-col gap-6 relative">
-        <button
-          onClick={onClose}
-          className="absolute top-4 right-4 text-gray-500 hover:text-black dark:text-gray-400 dark:hover:text-white"
-        >
-          <span className="material-symbols-outlined">close</span>
-        </button>
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4 whitespace-normal">
+      <div role="dialog" aria-modal="true" aria-labelledby="titulo-backup" className="bg-white rounded-xl shadow-xl p-5 sm:p-6 w-full max-w-lg max-h-full overflow-y-auto flex flex-col gap-6">
+        <div className="flex items-center justify-between gap-3">
+          <h2 id="titulo-backup" className="text-xl font-bold">Backup</h2>
+          <button type="button" onClick={onClose} disabled={ocupado} aria-label="Cerrar" className="h-11 w-11 -mr-3 flex items-center justify-center text-gray-500 hover:text-black disabled:opacity-40">
+            <span className="material-symbols-outlined">close</span>
+          </button>
+        </div>
 
-        <h2 className="text-xl font-bold flex items-center gap-2">
-          <span className="material-symbols-outlined">settings_backup_restore</span>
-          Recuperación de Backup
-        </h2>
-
-        {message && (
-          <div
-            className={`p-3 rounded-lg text-sm font-medium ${
-              message.type === "success"
-                ? "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400"
-                : "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400"
-            }`}
-          >
-            {message.text}
-          </div>
+        {mensaje && (
+          <p role="status" className={`p-3 rounded-lg text-sm font-medium ${mensaje.ok ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800"}`}>
+            {mensaje.texto}
+          </p>
         )}
 
-        <div className="flex flex-col gap-4">
-          {/* Sección: Crear Backup */}
-          <div className="flex flex-col gap-2">
-            <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
-              Generar nuevo backup
-            </label>
-            <button
-              onClick={handleCreateBackup}
-              disabled={creatingBackup || loading}
-              className="flex items-center justify-center gap-2 w-full bg-emerald-600 text-white px-4 py-2.5 rounded-lg font-medium hover:bg-emerald-700 transition disabled:opacity-50"
-            >
-              <span className="material-symbols-outlined" style={{ fontSize: 20 }}>backup</span>
-              {creatingBackup ? "Creando backup..." : "Crear Backup"}
-            </button>
-          </div>
+        <section className="flex flex-col gap-2">
+          <h3 className="font-bold">Guardar una copia</h3>
+          <p className="text-sm text-gray-600">Descarga un archivo con productos, clientes, ventas, promociones y proveedores. No incluye los usuarios.</p>
+          <button type="button" onClick={descargar} disabled={ocupado} className="flex items-center justify-center gap-2 h-11 bg-emerald-700 text-white rounded-lg font-medium hover:bg-emerald-800 disabled:opacity-50">
+            <span className="material-symbols-outlined text-[20px]">download</span>
+            {descargando ? "Armando el backup..." : "Descargar backup"}
+          </button>
+        </section>
 
-
-              <div className="relative flex items-center py-2">
-                <div className="flex-grow border-t border-gray-300 dark:border-gray-700"></div>
-                <span className="shrink-0 px-4 text-sm text-gray-400">Restaurar</span>
-                <div className="flex-grow border-t border-gray-300 dark:border-gray-700"></div>
-              </div>
-
-              <div className="flex flex-col gap-2">
-                <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                  Cargar el último backup (Automático)
-                </label>
-                {backups.length > 0 ? (
-                  <div className="flex items-center gap-2">
-                    <select
-                      value={selectedBackup}
-                      onChange={(e) => setSelectedBackup(e.target.value)}
-                      className="flex-1 w-0 truncate p-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-gray-50 dark:bg-[#2a2a2a] outline-none focus:ring-2 focus:ring-black dark:focus:ring-white"
-                    >
-                      {backups.map((b) => (
-                        <option key={b} value={b}>
-                          {b}
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      onClick={handleRestoreServer}
-                      disabled={loading}
-                      className="bg-black text-white dark:bg-white dark:text-black px-4 py-2 rounded-lg font-medium hover:bg-black/80 dark:hover:bg-gray-200 transition disabled:opacity-50"
-                    >
-                      {loading ? "..." : "Restaurar"}
-                    </button>
-                  </div>
-                ) : (
-                  <p className="text-sm text-gray-500">No hay backups locales disponibles.</p>
-                )}
-              </div>
-
-              <div className="relative flex items-center py-2">
-                <div className="flex-grow border-t border-gray-300 dark:border-gray-700"></div>
-                <span className="shrink-0 px-4 text-sm text-gray-400">O cargar archivo</span>
-                <div className="flex-grow border-t border-gray-300 dark:border-gray-700"></div>
-              </div>
-
-              <div className="flex flex-col gap-2">
-                <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                  Subir archivo JSON
-                </label>
-                <input
-                  type="file"
-                  accept=".json"
-                  onChange={handleFileUpload}
-                  disabled={loading}
-                  className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-gray-100 file:text-gray-700 hover:file:bg-gray-200 dark:file:bg-[#2a2a2a] dark:file:text-white dark:hover:file:bg-gray-700 cursor-pointer"
-                />
-              </div>
-
-        </div>
+        <section className="flex flex-col gap-2 border-t border-gray-200 pt-5">
+          <h3 className="font-bold">Restaurar una copia</h3>
+          <label className="text-sm text-gray-600" htmlFor="archivo-backup">Elegí un archivo descargado desde acá.</label>
+          <input
+            id="archivo-backup"
+            type="file"
+            accept=".json,application/json"
+            disabled={ocupado}
+            onChange={(e) => {
+              const elegido = e.target.files?.[0] ?? null;
+              const pesado = !!elegido && elegido.size > TAMANIO_MAXIMO;
+              setMensaje(pesado ? { texto: "El archivo pesa más de 4 MB y no se puede restaurar desde acá.", ok: false } : null);
+              setArchivo(pesado ? null : elegido);
+            }}
+            className="block w-full text-sm text-gray-600 file:mr-4 file:h-11 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-gray-100 file:text-gray-800 hover:file:bg-gray-200"
+          />
+          {archivo && (
+            <div className="mt-2 p-4 rounded-lg bg-red-50 border border-red-200 flex flex-col gap-3">
+              <p className="text-sm text-red-900">
+                <strong>Se borra todo lo que hay cargado ahora</strong> y se reemplaza por lo de {archivo.name}. No se puede deshacer: descargá antes una copia de lo actual.
+              </p>
+              <button type="button" onClick={restaurar} disabled={ocupado} className="h-11 rounded-lg bg-red-700 text-white font-bold hover:bg-red-800 disabled:opacity-50">
+                {restaurando ? "Restaurando..." : "Borrar lo actual y restaurar"}
+              </button>
+            </div>
+          )}
+        </section>
       </div>
     </div>
   );

@@ -4,6 +4,7 @@ import { hash } from "bcryptjs";
 import { getSession } from "@/lib/session";
 import { createNotification } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
+import { validatePasswordStrength } from "@/lib/passwordUtils";
 
 export async function registerUser(
   username: string,
@@ -21,15 +22,20 @@ export async function registerUser(
   try {
     const session = await getSession();
 
-    // Only ADMIN or SUPERADMIN can create users skere
+    // Only ADMIN or SUPERADMIN can create users
     if (!session || (session.role !== "ADMIN" && session.role !== "SUPERADMIN")) {
       return { success: false, error: "No tienes permiso para crear usuarios." };
     }
 
-    // Admins cannot create Superadmins
-    if (role === "SUPERADMIN") {
-      return { success: false, error: "No se puede crear un usuario con nivel Super Administrador." };
+    // Nadie puede crear Super Admins
+    if (role !== "ADMIN" && role !== "EMPLEADO") {
+      return { success: false, error: "No se puede crear un usuario con ese nivel de acceso." };
     }
+    if (![username, rawPass, email, name].every((dato) => typeof dato === "string" && dato.trim())) {
+      return { success: false, error: "Faltan datos obligatorios." };
+    }
+    const formatError = validatePasswordStrength(rawPass);
+    if (formatError) return { success: false, error: "FIELD_ERRORS", fieldErrors: { password: formatError } };
 
     const fieldErrors: Record<string, string> = {};
 
@@ -63,7 +69,7 @@ export async function registerUser(
         email: email.trim(),
         name: name.trim(),
         passwordHash,
-        role: role as any,
+        role,
         createdById: session.userId, // Asignamos el ID del administrador que lo creó
         dni: dni?.trim() || null,
         cuit: cuit?.trim() || null,
@@ -81,7 +87,7 @@ export async function registerUser(
       `/empleados/${newUser.id}`
     );
 
-    return { success: true, user: newUser };
+    return { success: true };
 
   } catch (error) {
     console.error("Error registering user:", error);
