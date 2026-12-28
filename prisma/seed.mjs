@@ -3,6 +3,10 @@ import bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
 
+// Contraseña de todos los usuarios de prueba: SEED_PASSWORD="..." node prisma/seed.mjs
+const CLAVE = process.env.SEED_PASSWORD;
+if (!CLAVE) throw new Error("Falta SEED_PASSWORD");
+
 const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
 const randFloat = (min, max) => +(Math.random() * (max - min) + min).toFixed(2);
 const randItem = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -29,8 +33,8 @@ async function main() {
   console.log('🌱 Cargando datos de prueba masivos...\n');
 
   // ========== USUARIOS ==========
-  const superadminHash = await bcrypt.hash('Facu123$', 10);
-  const empleadoHash = await bcrypt.hash('Empleado2026$', 10);
+  const superadminHash = await bcrypt.hash(CLAVE, 10);
+  const empleadoHash = superadminHash;
 
   const superadmin = await prisma.user.upsert({
     where: { username: 'superadmin' },

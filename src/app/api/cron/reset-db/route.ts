@@ -1,12 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { neon } from "@neondatabase/serverless";
+import bcrypt from "bcryptjs";
+import { validatePasswordStrength } from "@/lib/passwordUtils";
 
-// ─────────────────────────────────────────────────────────────────────────────
-// DATOS FIJOS DEL SUPERADMIN (MODO DEMO)
-// Reemplazá estos valores con los del SuperAdmin real de producción.
-// El passwordHash DEBE ser el bcrypt hash de la contraseña real.
-// Para generarlo: https://bcrypt-generator.com  (cost factor 12 recomendado)
-// ─────────────────────────────────────────────────────────────────────────────
+// Datos fijos del Super Admin de la demo. La contraseña no va acá: se lee de la variable de
+// entorno SUPERADMIN_PASSWORD, que se carga en Vercel.
 const SUPERADMIN_EMAIL    = "gestionar@gmail.com";
 const SUPERADMIN_USERNAME = "admin";
 const SUPERADMIN_NAME     = "Administrador de GestionAR";
@@ -15,7 +13,6 @@ const SUPERADMIN_CUIT     = "20-38765432-1";
 const SUPERADMIN_PHONE    = "11-4567-8901";
 const SUPERADMIN_ADDRESS  = "Av. Corrientes 1234, CABA";
 const SUPERADMIN_LOCAL    = "GestionAR Central";
-const SUPERADMIN_HASH     = "$2b$10$qOU5m.LhBzMUhFrKyRR//.GTe2Rii/HOGt9.7GIK8BPtqlMo3117e";
 
 export async function GET(req: NextRequest) {
   // ── 1. Verificar autorización ────────────────────────────────────────────
@@ -32,6 +29,14 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "No autorizado." }, { status: 401 });
   }
 
+  // Se revisa antes de borrar nada: sin una contraseña válida nadie podría volver a entrar.
+  const clave = process.env.SUPERADMIN_PASSWORD ?? "";
+  const problema = clave ? validatePasswordStrength(clave) : "Falta cargar SUPERADMIN_PASSWORD.";
+  if (problema) {
+    console.error(`[reset-db] No se reinició la base. SUPERADMIN_PASSWORD: ${problema}`);
+    return NextResponse.json({ error: `No se reinició la base. SUPERADMIN_PASSWORD: ${problema}` }, { status: 500 });
+  }
+
   // ── 2. Conectar a Neon ───────────────────────────────────────────────────
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) {
@@ -43,6 +48,11 @@ export async function GET(req: NextRequest) {
   try {
     const startTime = Date.now();
     console.log("[reset-db] Iniciando reset de la base de datos demo...");
+
+    // Si la contraseña no cambió se conserva el mismo hash, así la sesión abierta sigue sirviendo.
+    const [actual] = await sql`SELECT "passwordHash" FROM users WHERE email = ${SUPERADMIN_EMAIL}`;
+    const passwordHash =
+      actual && (await bcrypt.compare(clave, actual.passwordHash)) ? actual.passwordHash : await bcrypt.hash(clave, 12);
 
     // ── 3. Limpiar todas las tablas (excepto users, que se repone luego) ──
     // El CASCADE se encarga de eliminar registros relacionados automáticamente.
@@ -90,7 +100,7 @@ export async function GET(req: NextRequest) {
         ${SUPERADMIN_EMAIL},
         ${SUPERADMIN_NAME},
         ${SUPERADMIN_USERNAME},
-        ${SUPERADMIN_HASH},
+        ${passwordHash},
         NULL,
         'SUPERADMIN'::"Role",
         ${SUPERADMIN_PHONE},
