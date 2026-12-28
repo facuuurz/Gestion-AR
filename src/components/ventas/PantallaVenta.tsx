@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "react-hot-toast";
 import { buscarClienteVenta, buscarProductosVenta, procesarVenta } from "@/actions/ventas";
+import CampoCantidad from "@/components/ventas/CampoCantidad";
 import FilterModal, { type FilterState } from "@/components/ventas/FilterModal";
 import ModalPeso from "@/components/ventas/ModalPeso";
 import ModalPromociones from "@/components/ventas/ModalPromociones";
@@ -150,11 +151,13 @@ export default function PantallaVenta({ productosIniciales, categorias, promocio
     if (agregada) setVerPromos(false);
   };
 
+  const ponerCantidad = (clave: string, cantidad: number) =>
+    setCarrito((prev) => prev.map((i) => (i.clave === clave ? { ...i, cantidad } : i)));
+
   const cambiarCantidad = (item: ItemCarrito, direccion: 1 | -1) => {
     const paso = item.esPorPeso ? 50 : 1;
     const cantidad = Math.min(item.cantidad + direccion * paso, item.stockMaximo);
-    if (cantidad <= 0) return;
-    setCarrito((prev) => prev.map((i) => (i.clave === item.clave ? { ...i, cantidad } : i)));
+    if (cantidad > 0) ponerCantidad(item.clave, cantidad);
   };
 
   const quitar = (clave: string) => setCarrito((prev) => prev.filter((i) => i.clave !== clave));
@@ -419,9 +422,16 @@ export default function PantallaVenta({ productosIniciales, categorias, promocio
                         <button type="button" onClick={() => cambiarCantidad(item, -1)} disabled={item.cantidad <= (item.esPorPeso ? 50 : 1)} aria-label="Restar" className="w-10 h-10 flex items-center justify-center text-neutral-600 disabled:opacity-30">
                           <span className="material-symbols-outlined text-lg">remove</span>
                         </button>
-                        <span className="min-w-10 px-1 text-center font-bold text-gray-900 dark:text-white whitespace-nowrap">
-                          {item.esPorPeso ? cantidadConUnidad(item.cantidad, true) : item.cantidad}
-                        </span>
+                        <CampoCantidad
+                          nombre={item.nombre}
+                          cantidad={item.cantidad}
+                          maximo={item.stockMaximo}
+                          esPorPeso={item.esPorPeso}
+                          onCambiar={(cantidad) => ponerCantidad(item.clave, cantidad)}
+                          onSinStock={() =>
+                            toast.error(`Hay hasta ${cantidadConUnidad(item.stockMaximo, item.esPorPeso)} de ${item.nombre}`, { id: "sin-stock" })
+                          }
+                        />
                         <button type="button" onClick={() => cambiarCantidad(item, 1)} disabled={item.cantidad >= item.stockMaximo} aria-label="Sumar" className="w-10 h-10 flex items-center justify-center text-neutral-600 disabled:opacity-30">
                           <span className="material-symbols-outlined text-lg">add</span>
                         </button>
