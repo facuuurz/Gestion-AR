@@ -79,6 +79,9 @@ export default function Header({ session }: { session: any }) {
     ...(isAdmin ? [{ name: "Estadísticas", href: "/estadisticas", icono: "monitoring" }] : []),
     { name: "Manual", href: "/manual", icono: "menu_book" },
   ];
+  // En el Panel los módulos ya están como tarjetas: arriba queda solo el Manual, que el
+  // administrador no tiene entre ellas.
+  const enPanel = pathname === "/";
   const esActual = (href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
 
   return (
@@ -93,7 +96,14 @@ export default function Header({ session }: { session: any }) {
       </div>
 
       <div className="flex flex-1 justify-end gap-3 xl:gap-6 items-center">
-        <nav aria-label="Principal" className="hidden xl:flex items-center gap-6">
+        {enPanel && isAdmin && (
+          <Link href="/manual" aria-label="Manual" className="flex items-center justify-center h-11 min-w-11 text-sm font-medium text-neutral-600 hover:text-black transition-colors">
+            <span className="material-symbols-outlined sm:!hidden">menu_book</span>
+            <span className="hidden sm:inline">Manual</span>
+          </Link>
+        )}
+
+        {!enPanel && <nav aria-label="Principal" className="hidden xl:flex items-center gap-6">
           {navLinks.map((link) => (
             <Link
               key={link.href}
@@ -107,7 +117,7 @@ export default function Header({ session }: { session: any }) {
               {link.name}
             </Link>
           ))}
-        </nav>
+        </nav>}
 
         {/* AVATAR & DROPDOWN */}
         <div className="relative flex items-center gap-2 sm:gap-4">
@@ -380,7 +390,7 @@ export default function Header({ session }: { session: any }) {
           </div>
         </div>
 
-        <button
+        {!enPanel && <button
           type="button"
           className="xl:hidden flex items-center justify-center w-11 h-11 -mr-2 rounded-lg text-primary hover:bg-black/5 transition-colors z-[60] relative"
           aria-label={isMobileMenuOpen ? "Cerrar menú" : "Abrir menú"}
@@ -392,9 +402,9 @@ export default function Header({ session }: { session: any }) {
           }}
         >
           <span className="material-symbols-outlined text-3xl">{isMobileMenuOpen ? "close" : "menu"}</span>
-        </button>
+        </button>}
 
-        {isMobileMenuOpen && (
+        {!enPanel && isMobileMenuOpen && (
           <nav aria-label="Principal" className="xl:hidden fixed inset-x-0 top-16 bottom-0 z-50 bg-white overflow-y-auto overscroll-contain px-4 py-3">
             <ul className="max-w-lg mx-auto">
               {navLinks.map((link) => (
