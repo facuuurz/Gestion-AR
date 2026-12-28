@@ -98,6 +98,10 @@ GMAIL_APP_PASSWORD="..."
 
 CRON_SECRET="..."
 
+# Contraseña del Super Admin de la demo. La usa el reinicio diario de la base.
+
+SUPERADMIN_PASSWORD="..."
+
 # Asistente con IA. La clave se crea gratis en https://aistudio.google.com/apikey
 
 GOOGLE_GENERATIVE_AI_API_KEY="..."
