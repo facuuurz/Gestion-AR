@@ -37,13 +37,13 @@ export default function TablaProveedores({
     <div className="flex flex-col rounded-xl border border-[#ededed] dark:border-[#333] bg-white dark:bg-[#1e2736] overflow-hidden shadow-sm flex-1 min-h-0">
       
       <div className="overflow-x-auto overflow-y-auto h-full relative custom-scrollbar">
-        <table className="w-full text-left border-collapse">
+        <table className="tabla-movil w-full text-left border-collapse">
           <thead className="bg-[#f9f9f9] dark:bg-[#151a25] border-b border-[#ededed] dark:border-[#333] sticky top-0 z-20">
             <tr>
               <th className="px-4 py-3 text-xs font-semibold text-neutral-500 uppercase tracking-wider">Código</th>
               <th className="px-4 py-3 text-xs font-semibold text-neutral-500 uppercase tracking-wider">Razón Social</th>
-              <th className="px-4 py-3 text-xs font-semibold text-neutral-500 uppercase tracking-wider hidden md:table-cell">Contacto</th>
-              <th className="px-4 py-3 text-xs font-semibold text-neutral-500 uppercase tracking-wider hidden md:table-cell">Teléfono</th>
+              <th className="px-4 py-3 text-xs font-semibold text-neutral-500 uppercase tracking-wider">Contacto</th>
+              <th className="px-4 py-3 text-xs font-semibold text-neutral-500 uppercase tracking-wider">Teléfono</th>
               {isAdmin && (
                 <th className="px-4 py-3 text-xs font-semibold text-neutral-500 uppercase tracking-wider text-center sticky right-0 z-20 bg-[#f9f9f9] dark:bg-[#151a25] shadow-[-1px_0_0_0_#ededed] dark:shadow-[-1px_0_0_0_#333]">Acciones</th>
               )}

@@ -8,7 +8,7 @@ interface PaginadorProps {
 }
 
 export default function Paginador({ currentPage, totalPages, onPageChange, loading = false }: PaginadorProps) {
-  if (loading || totalPages <= 1) return null;
+  if (totalPages <= 1) return null;
 
   return (
     <div className="flex justify-between items-center px-4 py-3 border-t border-[#ededed] dark:border-[#333] bg-[#f9f9f9] dark:bg-[#151a25]">
@@ -16,7 +16,7 @@ export default function Paginador({ currentPage, totalPages, onPageChange, loadi
       {/* Botón Anterior */}
       <button 
         onClick={() => onPageChange(currentPage - 1)} 
-        disabled={currentPage === 1}
+        disabled={currentPage === 1 || loading}
         className={`px-4 py-2 text-sm font-medium rounded-md transition-colors 
           ${currentPage === 1 
             ? 'text-neutral-400 dark:text-neutral-600 bg-neutral-100 dark:bg-[#151a25] border border-neutral-200 dark:border-[#333] cursor-not-allowed' 
@@ -32,7 +32,7 @@ export default function Paginador({ currentPage, totalPages, onPageChange, loadi
       {/* Botón Siguiente */}
       <button 
         onClick={() => onPageChange(currentPage + 1)} 
-        disabled={currentPage === totalPages}
+        disabled={currentPage === totalPages || loading}
         className={`px-4 py-2 text-sm font-medium rounded-md transition-colors 
           ${currentPage === totalPages 
             ? 'text-neutral-400 dark:text-neutral-600 bg-neutral-100 dark:bg-[#151a25] border border-neutral-200 dark:border-[#333] cursor-not-allowed' 

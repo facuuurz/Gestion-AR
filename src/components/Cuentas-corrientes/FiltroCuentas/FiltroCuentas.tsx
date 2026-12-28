@@ -59,7 +59,6 @@ export default function FiltroCuentas({ isOpen, onClose, onApply, currentFilters
                 <option value="Todos">Todos los estados</option>
                 <option value="Al Día">Al Día</option>
                 <option value="Deudor">Deudor</option>
-                <option value="Pendiente">Pendiente</option>
               </select>
               <span className="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 text-neutral-500 pointer-events-none">expand_more</span>
             </div>

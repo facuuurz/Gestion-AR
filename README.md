@@ -85,6 +85,19 @@ DATABASE_URL="postgres://usuario:password@ep-tu-endpoint.us-east-2.aws.neon.tech
 
 JWT_SECRET_KEY="..."
 
+# Clave de los enlaces de recuperación de contraseña (otra distinta, también al azar):
+
+JWT_SECRET="..."
+
+# Correo desde el que salen los pedidos de recuperación (contraseña de aplicación de Gmail)
+
+GMAIL_USER="..."
+GMAIL_APP_PASSWORD="..."
+
+# Protege las tareas programadas (ver vercel.json)
+
+CRON_SECRET="..."
+
 # Asistente con IA. La clave se crea gratis en https://aistudio.google.com/apikey
 
 GOOGLE_GENERATIVE_AI_API_KEY="..."
@@ -106,6 +119,8 @@ npx prisma generate
 npm run dev
 
 - Abre http://localhost:3000 en tu navegador.
+
+- Si agregás un ícono nuevo de Material Symbols, volvé a armar la fuente con `scripts/iconos.py` (las instrucciones están en el archivo).
 
 
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).

@@ -1,4 +1,4 @@
-// Fechas del asistente, siempre en hora argentina.
+// Fechas de toda la app, siempre en hora argentina.
 // En Vercel el servidor corre en UTC: si usáramos `new Date().getDate()`, a partir
 // de las 21 hs "hoy" pasaría a ser mañana. Argentina no tiene horario de verano,
 // así que alcanza con un corrimiento fijo de -3 horas.

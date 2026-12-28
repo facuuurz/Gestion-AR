@@ -1,146 +1,71 @@
 "use server";
 
-import { prisma } from "@/lib/prisma"; // Asegurar que sea la ruta correcta a tu instancia prisma
+import { Prisma } from "@prisma/client";
+import { rangoDePeriodo, type Periodo } from "@/lib/fechas";
+import { prisma } from "@/lib/prisma";
+import { exigirAdmin } from "@/lib/permisos";
+import { cantidadConUnidad } from "@/lib/unidades";
 
 export async function getEstadisticas() {
   try {
-    const now = new Date();
+    await exigirAdmin();
+    const inicio = (periodo: Periodo) => ({ fecha: { gte: rangoDePeriodo(periodo).desde } });
+    const hace30Dias = rangoDePeriodo("ultimos_30_dias").desde!.toISOString();
 
-    // Determinar Rangos de Fechas
-    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const startOfWeek = new Date(startOfToday);
-    startOfWeek.setDate(startOfWeek.getDate() - startOfWeek.getDay()); // Domingo
-    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-    const thirtyDaysAgo = new Date(now);
-    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    // Lo vendido por peso está en gramos y el precio es por kilo.
+    const vendido = Prisma.sql`SUM(d.cantidad) / CASE WHEN p."esPorPeso" THEN 1000 ELSE 1 END`;
+    const facturado = Prisma.sql`SUM(d.cantidad * d."precioUnit") / CASE WHEN p."esPorPeso" THEN 1000 ELSE 1 END`;
+    const top5 = (metrica: Prisma.Sql) => prisma.$queryRaw<
+      { productoId: number; nombre: string; esPorPeso: boolean; valor: Prisma.Decimal }[]
+    >(Prisma.sql`
+      SELECT p.id_producto AS "productoId", p.nombre_producto AS nombre, p."esPorPeso", ${metrica} AS valor
+      FROM detalle_ventas d JOIN productos p ON p.id_producto = d."productoId"
+      GROUP BY p.id_producto ORDER BY valor DESC LIMIT 5`);
 
-    const [
-      facturacionHoyAggr,
-      facturacionSemanaAggr,
-      facturacionMesAggr,
-      todasLasVentas,
-      topVolumen,
-      topFacturacion,
-      todosLosProductos,
-      deudoresPeligrosos
-    ] = await Promise.all([
-      // 1. Facturación Bruta (Hoy, Semana, Mes)
-      prisma.venta.aggregate({
-        where: { fecha: { gte: startOfToday } },
-        _sum: { total: true }
-      }),
-      prisma.venta.aggregate({
-        where: { fecha: { gte: startOfWeek } },
-        _sum: { total: true }
-      }),
-      prisma.venta.aggregate({
-        where: { fecha: { gte: startOfMonth } },
-        _sum: { total: true }
-      }),
+    const [hoy, semana, mes, porDiaYHora, volumen, facturacion, huesos, deudoresPeligrosos] = await Promise.all([
+      prisma.venta.aggregate({ where: inicio("hoy"), _sum: { total: true } }),
+      prisma.venta.aggregate({ where: inicio("esta_semana"), _sum: { total: true } }),
+      prisma.venta.aggregate({ where: inicio("este_mes"), _sum: { total: true } }),
 
-      // 2. Horarios y Días Pico (Se traen todas para procesar en memoria rápido, o al menos las recientes)
-      prisma.venta.findMany({
-        select: { fecha: true }
-      }),
+      // Horarios y días pico, en hora argentina
+      prisma.$queryRaw<{ dia: number; hora: number; ventas: number }[]>`
+        SELECT EXTRACT(DOW FROM fecha - INTERVAL '3 hours')::int AS dia,
+               EXTRACT(HOUR FROM fecha - INTERVAL '3 hours')::int AS hora, COUNT(*)::int AS ventas
+        FROM ventas GROUP BY 1, 2`,
 
-      // 3. Top 5 Productos Más Vendidos (Por Volumen normalizado)
-      prisma.detalleVenta.groupBy({
-        by: ['productoId'],
-        _sum: { cantidad: true }
-      }).then(async (groupings) => {
-         const ids = groupings.map(g => g.productoId);
-         const prods = await prisma.producto.findMany({ 
-           where: { id: { in: ids } }, 
-           select: { id: true, esPorPeso: true, nombre: true } 
-         });
-         const pMap = new Map(prods.map(p => [p.id, p]));
-         
-         return groupings.map(g => {
-            const p = pMap.get(g.productoId);
-            const qty = g._sum.cantidad ? Number(g._sum.cantidad) : 0;
-            const isPeso = p?.esPorPeso || false;
-            return {
-               productoId: g.productoId,
-               nombre: p?.nombre || `Producto #${g.productoId}`,
-               cantidad: isPeso ? qty / 1000 : qty,
-               esPorPeso: isPeso
-            };
-         }).sort((a, b) => b.cantidad - a.cantidad).slice(0, 5);
-      }),
+      top5(vendido),
+      top5(facturado),
 
-      // 4. Top 5 Productos Estrella (Por Facturación normalizada)
-      prisma.detalleVenta.groupBy({
-        by: ['productoId'],
-        _sum: { subtotal: true }
-      }).then(async (groupings) => {
-         const ids = groupings.map(g => g.productoId);
-         const prods = await prisma.producto.findMany({ 
-           where: { id: { in: ids } }, 
-           select: { id: true, esPorPeso: true, nombre: true } 
-         });
-         const pMap = new Map(prods.map(p => [p.id, p]));
-         
-         return groupings.map(g => {
-            const p = pMap.get(g.productoId);
-            const subtotal = g._sum.subtotal ? Number(g._sum.subtotal) : 0;
-            const isPeso = p?.esPorPeso || false;
-            return {
-               productoId: g.productoId,
-               nombre: p?.nombre || `Producto #${g.productoId}`,
-               // Si el producto fue ingresado como peso (gramos), probablemente el subtotal se calculó mal en la bd originaria (cantidad * precioUnitario = gramos * precio). Lo dividimos por 1000 para volverlo a base kilos.
-               subtotal: isPeso ? subtotal / 1000 : subtotal,
-               esPorPeso: isPeso
-            };
-         }).sort((a, b) => b.subtotal - a.subtotal).slice(0, 5);
-      }),
+      // "Huesos": con stock y sin ventas en 30 días. Los gramos se comparan como kilos.
+      prisma.$queryRaw<{ nombre: string; stock: number; esPorPeso: boolean }[]>`
+        SELECT p.nombre_producto AS nombre, p.stock_inicial AS stock, p."esPorPeso"
+        FROM productos p
+        WHERE p.stock_inicial > 0 AND NOT EXISTS (
+          SELECT 1 FROM detalle_ventas d JOIN ventas v ON v.id = d."ventaId"
+          WHERE d."productoId" = p.id_producto AND v.fecha >= ${hace30Dias}::text::timestamp
+        )
+        ORDER BY p.stock_inicial / CASE WHEN p."esPorPeso" THEN 1000.0 ELSE 1 END DESC, p.id_producto LIMIT 5`,
 
-      // 5. Ranking de "Huesos"
-      // Traemos productos con stock > 0 e incluimos cuándo fue su última venta (si la tiene)
-      prisma.producto.findMany({
-        where: { stock: { gt: 0 } },
-        select: { id: true, nombre: true, stock: true },
-      }),
-
-      // 6. Top 5 Deudores Peligrosos
       prisma.cuenta_corriente.findMany({
         where: { saldo: { lt: 0 } },
-        orderBy: { saldo: 'asc' }, // Más negativo primero
+        orderBy: { saldo: "asc" }, // más negativo primero
         take: 5,
-        select: { id: true, nombre: true, saldo: true, telefono: true }
-      })
+        select: { id: true, nombre: true, saldo: true, telefono: true },
+      }),
     ]);
 
-    // Procesar Horarios y Días Pico
-    const diasSemana = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+    const topVolumen = volumen.map(({ valor, ...p }) => ({ ...p, cantidad: Number(valor) }));
+    const topFacturacion = facturacion.map(({ valor, ...p }) => ({ ...p, subtotal: Number(valor) }));
+
+    const diasSemana = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
     const conteoDias: Record<string, number> = {};
-    const conteoHoras: Record<number, number> = {};
-
-    todasLasVentas.forEach(v => {
-      const d = new Date(v.fecha);
-      const nombreDia = diasSemana[d.getDay()];
-      const hora = d.getHours();
-
-      conteoDias[nombreDia] = (conteoDias[nombreDia] || 0) + 1;
-      conteoHoras[hora] = (conteoHoras[hora] || 0) + 1;
-    });
-
-    let diaPico = 'N/A';
-    let maxVentasDia = 0;
-    for (const [dia, cant] of Object.entries(conteoDias)) {
-      if (cant > maxVentasDia) {
-        maxVentasDia = cant;
-        diaPico = dia;
-      }
+    const conteoHoras: number[] = Array(24).fill(0);
+    for (const { dia, hora, ventas } of porDiaYHora) {
+      conteoDias[diasSemana[dia]] = (conteoDias[diasSemana[dia]] ?? 0) + ventas;
+      conteoHoras[hora] += ventas;
     }
-
-    let horaPico = -1;
-    let maxVentasHora = 0;
-    for (const [horaTxt, cant] of Object.entries(conteoHoras)) {
-      if (cant > maxVentasHora) {
-        maxVentasHora = cant;
-        horaPico = parseInt(horaTxt);
-      }
-    }
+    const diaPico = Object.entries(conteoDias).sort((a, b) => b[1] - a[1])[0]?.[0] ?? "N/A";
+    const horaPico = porDiaYHora.length ? conteoHoras.indexOf(Math.max(...conteoHoras)) : -1;
     const txtHoraPico = horaPico !== -1 ? `${horaPico}:00 - ${horaPico + 1}:00` : 'N/A';
 
     // Generar arreglo de Trafico por Dia
@@ -154,33 +79,11 @@ export async function getEstadisticas() {
       { dia: 'D', fullDia: 'Domingo', ventas: conteoDias['Domingo'] || 0 },
     ];
 
-    // La información de los tops ya incluye los nombres debido al .then() en el Promise.all
-
-    // Procesar Huesos (Sin ventas en los últimos 30 días)
-    // Para simplificar y hacerlo rápido, buscaremos si estos productos tuvieron ventas recientes.
-    const IDsProductosConStock = todosLosProductos.map(p => p.id);
-
-    const ventasRecientesHuesosAux = await prisma.detalleVenta.groupBy({
-      by: ['productoId'],
-      where: {
-        productoId: { in: IDsProductosConStock },
-        venta: { fecha: { gte: thirtyDaysAgo } }
-      }
-    });
-
-    const idsConVentasRecientes = new Set(ventasRecientesHuesosAux.map(v => v.productoId));
-
-    const huesos = todosLosProductos
-      .filter(p => !idsConVentasRecientes.has(p.id))
-      .sort((a, b) => b.stock - a.stock) // Los que tienen MAS stock atrapado primero
-      .slice(0, 5)
-      .map(p => ({ nombre: p.nombre, stock: p.stock }));
-
     return {
       facturacion: {
-        hoy: facturacionHoyAggr._sum.total ? Number(facturacionHoyAggr._sum.total) : 0,
-        semana: facturacionSemanaAggr._sum.total ? Number(facturacionSemanaAggr._sum.total) : 0,
-        mes: facturacionMesAggr._sum.total ? Number(facturacionMesAggr._sum.total) : 0
+        hoy: Number(hoy._sum.total ?? 0),
+        semana: Number(semana._sum.total ?? 0),
+        mes: Number(mes._sum.total ?? 0)
       },
       picos: {
         dia: diaPico,
@@ -189,7 +92,7 @@ export async function getEstadisticas() {
       },
       topVolumen,
       topFacturacion,
-      huesos,
+      huesos: huesos.map((h) => ({ nombre: h.nombre, stock: cantidadConUnidad(h.stock, h.esPorPeso) })),
       deudoresPeligrosos: deudoresPeligrosos.map(d => ({
         ...d,
         saldo: Number(d.saldo)

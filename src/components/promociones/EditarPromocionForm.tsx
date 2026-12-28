@@ -8,6 +8,7 @@ import EliminarPromocionModal from "@/components/promociones/Modal/EliminarPromo
 
 // --- COMPONENTES UI ATÓMICOS ---
 import InputConIcono from "@/components/promociones/ui/InputConIcono";
+import { importe } from "@/lib/unidades";
 import BotonAccion from "@/components/promociones/ui/BotonAccion";
 
 // --- TIPOS ---
@@ -16,6 +17,7 @@ type Producto = {
     nombre: string;
     codigoBarra: string | null;
     precio: number;
+    esPorPeso: boolean;
 };
 
 type ItemPromocionDB = {
@@ -183,7 +185,7 @@ export default function EditarPromocionForm({ promocion, actualizarAction, elimi
         if (!productosSeleccionados.some((p) => p.producto.id === prod.id)) {
             setProductosSeleccionados([
                 ...productosSeleccionados,
-                { producto: prod, cantidad: 1, precioPromoUnitario: Number(prod.precio) || 0 }
+                { producto: prod, cantidad: prod.esPorPeso ? 100 : 1, precioPromoUnitario: Number(prod.precio) || 0 }
             ]);
             setErroresCliente(prev => ({ ...prev, productos: undefined }));
         }
@@ -199,7 +201,7 @@ export default function EditarPromocionForm({ promocion, actualizarAction, elimi
         setProductosSeleccionados(prevItems =>
             prevItems.map(item => {
                 if (item.producto.id === id) {
-                    const nuevaCantidad = item.cantidad + delta;
+                    const nuevaCantidad = item.cantidad + delta * (item.producto.esPorPeso ? 50 : 1);
                     return { ...item, cantidad: nuevaCantidad > 0 ? nuevaCantidad : 1 };
                 }
                 return item;
@@ -244,7 +246,7 @@ export default function EditarPromocionForm({ promocion, actualizarAction, elimi
 
     const totalGeneral = productosSeleccionados.reduce((acc, item) => {
         const cant = item.cantidad || 0;
-        return acc + (cant * item.precioPromoUnitario);
+        return acc + importe(item.precioPromoUnitario, cant, item.producto.esPorPeso);
     }, 0);
 
     // --- NUEVA LOGICA DE ELIMINAR ---
@@ -381,7 +383,7 @@ export default function EditarPromocionForm({ promocion, actualizarAction, elimi
                                     {resultados.map((prod) => (
                                         <div key={prod.id} onClick={() => agregarProducto(prod)} className="p-3 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer flex justify-between items-center border-b border-slate-100 dark:border-slate-700 last:border-0">
                                             <div><p className="font-semibold text-sm text-slate-900 dark:text-white">{prod.nombre}</p><p className="text-xs text-slate-500 dark:text-slate-400">{prod.codigoBarra}</p></div>
-                                            <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400">{formatCurrency(prod.precio)}</span>
+                                            <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400">{formatCurrency(prod.precio)}{prod.esPorPeso && " /kg"}</span>
                                         </div>
                                     ))}
                                 </div>
@@ -399,11 +401,11 @@ export default function EditarPromocionForm({ promocion, actualizarAction, elimi
                                         <div className="flex flex-col"><span className="text-sm font-semibold text-slate-900 dark:text-white">{item.producto.nombre}</span><div className="flex flex-wrap items-center gap-2 mt-1"><span className="text-xs text-slate-500 dark:text-slate-400">SKU: {item.producto.codigoBarra || "N/A"}</span><span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-900/20 px-1.5 py-0.5 rounded flex items-center">Promo: {formatCurrency(item.precioPromoUnitario)}</span></div></div>
                                     </div>
                                     {/* Controles */}
-                                    <div className="flex items-center justify-between xl:justify-end gap-6 w-full xl:w-auto">
-                                        <div className="flex flex-col items-start xl:items-center"><span className="text-[10px] uppercase tracking-wider text-slate-400 dark:text-slate-500 font-bold mb-1">Precio</span><div className="flex items-center bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-lg overflow-hidden h-[34px]"><span className="pl-3 pr-1 text-slate-400 text-sm">$</span><input className="w-24 p-1 text-sm bg-transparent border-0 text-slate-900 dark:text-white focus:ring-0 font-medium focus:outline-none" type="number" min="0" step="0.01" value={item.precioPromoUnitario === 0 ? "" : item.precioPromoUnitario} placeholder="0" onChange={(e) => actualizarPrecioUnitario(item.producto.id, e.target.value)} /></div></div>
-                                        <div className="flex flex-col items-center"><span className="text-[10px] uppercase tracking-wider text-slate-400 dark:text-slate-500 font-bold mb-1">Cant</span><div className="flex items-center bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-lg overflow-hidden"><button type="button" onClick={() => modificarCantidadBotones(item.producto.id, -1)} className="px-2 py-1.5 text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors"><span className="material-symbols-outlined text-sm font-bold">remove</span></button><input className="w-16 p-1 text-center text-sm bg-transparent border-0 text-slate-900 dark:text-white focus:ring-0 font-medium focus:outline-none appearance-none" type="number" min="1" value={item.cantidad === 0 ? "" : item.cantidad} onChange={(e) => cambiarCantidadManual(item.producto.id, e.target.value)} onBlur={() => validarCantidadOnBlur(item.producto.id)} /><button type="button" onClick={() => modificarCantidadBotones(item.producto.id, 1)} className="px-2 py-1.5 text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors"><span className="material-symbols-outlined text-sm font-bold">add</span></button></div></div>
-                                        <div className="flex flex-col items-end min-w-[100px]"><span className="text-[10px] uppercase tracking-wider text-slate-400 dark:text-slate-500 font-bold mb-1">Subtotal</span><span className="text-sm font-bold text-slate-900 dark:text-white">{formatCurrency((item.cantidad || 0) * item.precioPromoUnitario)}</span></div>
-                                        <button type="button" onClick={() => quitarProducto(item.producto.id)} className="h-9 w-9 bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/40 text-red-600 dark:text-red-400 rounded-lg flex items-center justify-center transition-colors shadow-sm border border-red-100 dark:border-red-900/30" title="Eliminar"><span className="material-symbols-outlined text-xl">delete</span></button>
+                                    <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-end justify-between xl:justify-end gap-4 sm:gap-6 w-full xl:w-auto">
+                                        <div className="flex flex-col sm:items-start xl:items-center min-w-0"><span className="text-[10px] uppercase tracking-wider text-slate-400 dark:text-slate-500 font-bold mb-1">{item.producto.esPorPeso ? "Precio por kg" : "Precio"}</span><div className="flex items-center bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-lg overflow-hidden h-[34px]"><span className="pl-3 pr-1 text-slate-400 text-sm">$</span><input className="w-full sm:w-24 p-1 text-sm bg-transparent border-0 text-slate-900 dark:text-white focus:ring-0 font-medium focus:outline-none" type="number" min="0" step="0.01" value={item.precioPromoUnitario === 0 ? "" : item.precioPromoUnitario} placeholder="0" onChange={(e) => actualizarPrecioUnitario(item.producto.id, e.target.value)} /></div></div>
+                                        <div className="flex flex-col sm:items-center min-w-0"><span className="text-[10px] uppercase tracking-wider text-slate-400 dark:text-slate-500 font-bold mb-1">{item.producto.esPorPeso ? "Gramos" : "Cant"}</span><div className="flex items-center bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-lg overflow-hidden"><button type="button" onClick={() => modificarCantidadBotones(item.producto.id, -1)} className="shrink-0 px-2.5 py-2 text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors"><span className="material-symbols-outlined text-sm font-bold">remove</span></button><input className="w-full min-w-0 sm:w-16 p-1 text-center text-sm bg-transparent border-0 text-slate-900 dark:text-white focus:ring-0 font-medium focus:outline-none appearance-none" type="number" min="1" value={item.cantidad === 0 ? "" : item.cantidad} onChange={(e) => cambiarCantidadManual(item.producto.id, e.target.value)} onBlur={() => validarCantidadOnBlur(item.producto.id)} /><button type="button" onClick={() => modificarCantidadBotones(item.producto.id, 1)} className="shrink-0 px-2.5 py-2 text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors"><span className="material-symbols-outlined text-sm font-bold">add</span></button></div></div>
+                                        <div className="flex flex-col sm:items-end min-w-[100px]"><span className="text-[10px] uppercase tracking-wider text-slate-400 dark:text-slate-500 font-bold mb-1">Subtotal</span><span className="text-sm font-bold text-slate-900 dark:text-white">{formatCurrency(importe(item.precioPromoUnitario, item.cantidad || 0, item.producto.esPorPeso))}</span></div>
+                                        <button type="button" onClick={() => quitarProducto(item.producto.id)} aria-label="Quitar producto" className="h-11 w-11 sm:h-9 sm:w-9 justify-self-end bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/40 text-red-600 dark:text-red-400 rounded-lg flex items-center justify-center transition-colors shadow-sm border border-red-100 dark:border-red-900/30" title="Eliminar"><span className="material-symbols-outlined text-xl">delete</span></button>
                                     </div>
                                 </div>
                             ))}
@@ -427,7 +429,6 @@ export default function EditarPromocionForm({ promocion, actualizarAction, elimi
                             label="Fecha de Inicio"
                             name="fechaInicio"
                             type="date"
-                            min={new Date().toISOString().split('T')[0]}
                             iconName="calendar_today"
                             iconColorClass="bg-teal-100 dark:bg-teal-900/30 text-teal-600 dark:text-teal-400"
                             value={fechaInicio}
@@ -442,7 +443,7 @@ export default function EditarPromocionForm({ promocion, actualizarAction, elimi
                             label="Fecha de Fin"
                             name="fechaFin"
                             type="date"
-                            min={new Date().toISOString().split('T')[0]}
+                            min={fechaInicio || undefined}
                             iconName="event_busy"
                             iconColorClass="bg-pink-100 dark:bg-pink-900/30 text-pink-600 dark:text-pink-400"
                             value={fechaFin}
@@ -495,7 +496,7 @@ export default function EditarPromocionForm({ promocion, actualizarAction, elimi
                         {/* BOTON GUARDAR ATÓMICO */}
                         <BotonAccion 
                             type="submit"
-                            isPending={isPending}
+                            isPending={isPending || !!state.success}
                             texto="Guardar Cambios"
                             icono="save"
                         />

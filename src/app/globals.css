@@ -1,6 +1,5 @@
 @import "tailwindcss";
-@import "../../node_modules/tw-animate-css/dist/tw-animate.css";
-@import "../../node_modules/shadcn/dist/tailwind.css";
+@import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -154,5 +153,126 @@
     @apply font-sans;
   }
 }
-@layer base { button { @apply cursor-pointer; } }
+@layer base {
+  button { @apply cursor-pointer; }
+}
 
+/* Íconos: solo los que usa la app (ver scripts/iconos.py). La fuente completa de Google pesa 4 MB. */
+@font-face {
+  font-family: "Material Symbols Outlined";
+  src: url("./iconos.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: block;
+}
+/* En una capa, para que text-sm o text-[14px] puedan cambiarle el tamaño. */
+@layer base {
+  .material-symbols-outlined {
+    font-family: "Material Symbols Outlined";
+    font-weight: 400;
+    font-style: normal;
+    font-size: 24px;
+    line-height: 1;
+    letter-spacing: normal;
+    text-transform: none;
+    display: inline-block;
+    white-space: nowrap;
+    word-wrap: normal;
+    direction: ltr;
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: "liga";
+  }
+}
+
+/* --- Celular ---------------------------------------------------------------
+   Va fuera de las capas de Tailwind para ganarles a las clases de cada tabla. */
+@media (max-width: 767px) {
+  /* iOS hace zoom solo al tocar un campo con letra de menos de 16px. */
+  input:not([class*="text-4xl"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  /* Tablas como tarjetas: cada fila es un bloque y cada celda muestra su nombre (data-label). */
+  .tabla-movil,
+  .tabla-movil tbody,
+  .tabla-movil tr,
+  .tabla-movil td {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+  .tabla-movil thead {
+    display: none;
+  }
+  .tabla-movil tr:has(> [data-titulo]) {
+    display: flex;
+    flex-direction: column;
+    padding: 14px 16px;
+  }
+  .tabla-movil td[data-label],
+  .tabla-movil td[data-titulo],
+  .tabla-movil td[data-acciones] {
+    padding: 4px 0;
+    white-space: normal;
+    text-align: right;
+  }
+  .tabla-movil td[data-titulo] {
+    order: -1;
+    text-align: left;
+    font-size: 1rem;
+    padding-bottom: 6px;
+  }
+  .tabla-movil td[data-titulo] a {
+    font-size: 1rem;
+  }
+  .tabla-movil td[data-label] {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    overflow-wrap: anywhere;
+  }
+  .tabla-movil td[data-label]::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    font-family: var(--font-sans), sans-serif;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    text-align: left;
+    text-transform: none;
+    color: #6b6b6b;
+  }
+  .tabla-movil td[data-vacio] {
+    display: none;
+  }
+  .tabla-movil td[data-acciones] {
+    position: static;
+    padding-top: 10px;
+    background: transparent !important;
+    box-shadow: none;
+  }
+  .tabla-movil td[data-acciones] > div:first-child {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+  .tabla-movil td[data-acciones] > div:first-child > :is(a, button) {
+    min-height: 44px;
+    min-width: 44px;
+    max-width: none;
+    flex-direction: row;
+    gap: 6px;
+    padding-inline: 14px;
+    font-size: 0.8125rem;
+    border-radius: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,7 +1,9 @@
 "use client";
 
 import Link from 'next/link';
-import React, { useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useRef, useState, useTransition } from 'react';
+import Paginador from '@/components/promociones/ui/Paginador';
 import FiltroFechaModal from '@/components/Historial/FiltroFechaModal'; 
 import BotonDescargaPDFTabla from '@/components/Historial/BotonDescargaPDFTabla';
 
@@ -16,53 +18,53 @@ interface VentaData {
 }
 
 interface HistorialVentasProps {
-  ventasIniciales: VentaData[];
+  ventas: VentaData[];
+  total: number;
+  totalPaginas: number;
+  pagina: number;
+  error?: string;
   isAdmin: boolean;
   empleadoNombre?: string | null;
 }
 
-export default function HistorialVentas({ ventasIniciales, isAdmin, empleadoNombre }: HistorialVentasProps) {
-  const [searchTerm, setSearchTerm] = useState("");
+export default function HistorialVentas({ ventas, total, totalPaginas, pagina, error, isAdmin, empleadoNombre }: HistorialVentasProps) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const [cargando, startTransition] = useTransition();
+  const [searchTerm, setSearchTerm] = useState(params.get("q") ?? "");
   const [isFilterOpen, setIsFilterOpen] = useState(false);
-  const [dateFilter, setDateFilter] = useState({
-    year: "Todos",
-    month: "Todos",
-    day: "Todos"
-  });
+  const espera = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  // Lógica Combinada de Filtrado (Búsqueda + Fecha)
-  const ventasFiltradas = ventasIniciales.filter((venta) => {
-    // A. Filtrado por término (ID o CUIT)
-    const term = searchTerm.toLowerCase();
-    const matchSearch = 
-      venta.id.toLowerCase().includes(term) || 
-      (venta.cuit || "").toLowerCase().includes(term) ||
-      (venta.clienteNombre || "").toLowerCase().includes(term);
-
-    // B. Filtrado por Fecha Exacta
-    const [vDia, vMes, vAnio] = venta.fecha.split("/");
-
-    const matchDay = dateFilter.day === "Todos" || dateFilter.day === vDia;
-    const matchMonth = dateFilter.month === "Todos" || dateFilter.month === vMes;
-    const matchYear = dateFilter.year === "Todos" || dateFilter.year === vAnio;
-
-    return matchSearch && matchDay && matchMonth && matchYear;
-  });
-
-  const handleApplyFilters = (filtros: any) => {
-    setDateFilter(filtros);
+  // Los filtros viven en la dirección: el servidor busca sobre todas las ventas y "atrás" funciona.
+  const navegar = (cambios: Record<string, string>) => {
+    clearTimeout(espera.current);
+    const nuevos = new URLSearchParams(window.location.search);
+    if (!("pagina" in cambios)) nuevos.delete("pagina");
+    for (const [clave, valor] of Object.entries(cambios)) {
+      if (valor && valor !== "Todos") nuevos.set(clave, valor);
+      else nuevos.delete(clave);
+    }
+    startTransition(() => router.replace(`${pathname}?${nuevos}`, { scroll: "pagina" in cambios }));
   };
 
-  const hasActiveFilter = dateFilter.year !== "Todos" || dateFilter.month !== "Todos" || dateFilter.day !== "Todos";
+  const buscar = (texto: string) => {
+    setSearchTerm(texto);
+    clearTimeout(espera.current);
+    espera.current = setTimeout(() => navegar({ q: texto.trim() }), 350);
+  };
+
+  const dateFilter = { year: params.get("anio") ?? "Todos", month: params.get("mes") ?? "Todos", day: params.get("dia") ?? "Todos" };
+  const hasActiveFilter = Object.values(dateFilter).some((v) => v !== "Todos");
 
   return (
-    <main className="flex-1 flex flex-col overflow-hidden px-6 lg:px-20 py-6 max-w-360 mx-auto w-full gap-6 bg-background-light dark:bg-background-dark font-display text-slate-900 dark:text-slate-100 h-full relative">
+    <main className="flex-1 flex flex-col overflow-hidden px-4 lg:px-20 py-6 max-w-360 mx-auto w-full gap-6 bg-background-light dark:bg-background-dark font-display text-slate-900 dark:text-slate-100 h-full relative">
       
       {/* Modal de Filtros */}
       <FiltroFechaModal 
         isOpen={isFilterOpen}
         onClose={() => setIsFilterOpen(false)}
-        onApply={handleApplyFilters}
+        onApply={(f: { year: string; month: string; day: string }) => navegar({ anio: f.year, mes: f.month, dia: f.day })}
         currentFilter={dateFilter}
       />
 
@@ -74,11 +76,11 @@ export default function HistorialVentas({ ventasIniciales, isAdmin, empleadoNomb
           <span className="text-slate-900 dark:text-slate-200 font-medium">Historial de Ventas</span>
         </nav>
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-          <h2 className="text-4xl font-bold tracking-tight text-slate-900 dark:text-white">
+          <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 dark:text-white">
             {empleadoNombre ? `Historial de venta de ${empleadoNombre}` : "Historial de Ventas"}
           </h2>
           <p className="text-slate-500 dark:text-slate-400 text-sm font-medium mb-1">
-            Mostrando {ventasFiltradas.length} registros
+            {total === 1 ? "1 venta" : `${total.toLocaleString("es-AR")} ventas`}
           </p>
         </div>
       </div>
@@ -92,9 +94,10 @@ export default function HistorialVentas({ ventasIniciales, isAdmin, empleadoNomb
           <input 
             type="text"
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={(e) => buscar(e.target.value)}
             className="block w-full pl-11 pr-4 py-3.5 bg-white dark:bg-slate-800 border-none rounded-xl ring-1 ring-slate-200 dark:ring-slate-700 focus:ring-2 focus:ring-primary dark:focus:ring-primary shadow-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 transition-all outline-none" 
-            placeholder="Buscar por ID de venta o CUIT/CUIL..." 
+            placeholder="N° de venta, cliente o CUIT..."
+            aria-label="Buscar ventas"
           />
         </div>
 
@@ -113,7 +116,7 @@ export default function HistorialVentas({ ventasIniciales, isAdmin, empleadoNomb
       {/* TABLA */}
       <div className="flex-1 min-h-0 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col">
         <div className="flex-1 overflow-y-auto custom-scrollbar">
-          <table className="w-full border-collapse text-left">
+          <table className={`tabla-movil w-full transition-opacity ${cargando ? "opacity-50" : ""}`} >
             <thead className="sticky top-0 bg-slate-50 dark:bg-slate-950 z-20 shadow-sm">
               <tr>
                 <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Fecha</th>
@@ -129,29 +132,30 @@ export default function HistorialVentas({ ventasIniciales, isAdmin, empleadoNomb
             </thead>
             
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {ventasFiltradas.length > 0 ? (
-                ventasFiltradas.map((venta) => (
+              {ventas.length > 0 ? (
+                ventas.map((venta) => (
                   <tr key={venta.idRaw} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/50 transition-colors group">
-                    <td className="px-6 py-5 text-sm text-slate-600 dark:text-slate-400">{venta.fecha}</td>
-                    <td className="px-6 py-5 text-sm font-mono font-medium text-cyan-600 hover:underline hover:cursor-pointer underline-offset-4">
-                      {venta.id}
+                    <td data-label="Fecha" className="px-6 py-5 text-sm text-slate-600 dark:text-slate-400">{venta.fecha}</td>
+                    <td data-titulo className="px-6 py-5 text-sm font-mono font-medium">
+                      <Link prefetch={false} href={`/historial-ventas/${venta.idRaw}`} className="text-cyan-700 hover:underline underline-offset-4">{venta.id}</Link>
                     </td>
-                    <td className="px-6 py-5 text-sm text-slate-600 dark:text-slate-300 font-medium">
+                    <td data-label="Cliente" className="px-6 py-5 text-sm text-slate-600 dark:text-slate-300 font-medium">
                       {venta.clienteNombre}
                     </td>
-                    <td className={`px-6 py-5 text-sm font-mono font-medium ${venta.cuit === '-' ? 'text-slate-400 dark:text-slate-600' : 'text-cyan-600 hover:underline hover:cursor-pointer underline-offset-4 dark:text-slate-300'}`}>
-                      {venta.cuit === '-' ? 'N/A (No Aplica)' : venta.cuit}
+                    <td data-label="CUIT/CUIL" data-vacio={venta.cuit === '-' || undefined} className="px-6 py-5 text-sm font-mono text-slate-600 dark:text-slate-300">
+                      {venta.cuit}
                     </td>
                     {isAdmin && (
-                      <td className="px-6 py-5 text-sm text-slate-600 dark:text-slate-300">
+                      <td data-label="Vendedor" className="px-6 py-5 text-sm text-slate-600 dark:text-slate-300">
                         {venta.vendedorNombre}
                       </td>
                     )}
-                    <td className="px-6 py-5 text-sm font-bold text-slate-900 dark:text-white">{venta.monto}</td>
+                    <td data-label="Total" className="px-6 py-5 text-sm font-bold text-slate-900 dark:text-white">{venta.monto}</td>
                     
-                    <td className="px-4 py-3 text-center sticky right-0 bg-white dark:bg-slate-900 group-hover:bg-neutral-50 dark:group-hover:bg-slate-800 transition-colors z-10 shadow-[-1px_0_0_0_#ededed] dark:shadow-[-1px_0_0_0_#333]">
+                    <td data-acciones className="px-4 py-3 text-center sticky right-0 bg-white dark:bg-slate-900 group-hover:bg-neutral-50 dark:group-hover:bg-slate-800 transition-colors z-10 shadow-[-1px_0_0_0_#ededed] dark:shadow-[-1px_0_0_0_#333]">
                       <div className="flex items-center justify-center gap-2">
                         <Link
+                          prefetch={false}
                           href={`/historial-ventas/${venta.idRaw}`}
                           className="group inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-bold transition-all duration-300 hover:scale-105 active:scale-95 cursor-pointer shadow-sm hover:shadow-md text-white bg-neutral-800 hover:bg-black dark:bg-white dark:text-black"
                         >
@@ -165,14 +169,15 @@ export default function HistorialVentas({ ventasIniciales, isAdmin, empleadoNomb
                 ))
               ) : (
                 <tr>
-                  <td colSpan={5} className="px-6 py-10 text-center text-slate-500">
-                    No se encontraron registros.
+                  <td colSpan={7} className="px-6 py-10 text-center text-slate-500">
+                    {error ?? "No se encontraron ventas."}
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
         </div>
+        <Paginador currentPage={pagina} totalPages={totalPaginas} loading={cargando} onPageChange={(n) => navegar({ pagina: String(n) })} />
       </div>
     </main>
   );

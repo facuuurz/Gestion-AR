@@ -25,7 +25,7 @@ export default function Header({ session }: { session: any }) {
   // Fetch initial notifications
   useEffect(() => {
     if (session.role === "ADMIN" || session.role === "SUPERADMIN") {
-      getRecentNotificationsAction(session.userId).then(notifs => {
+      getRecentNotificationsAction().then(notifs => {
         setNotifications(notifs);
         setUnreadCount(notifs.filter(n => !n.isRead).length);
       });
@@ -36,7 +36,7 @@ export default function Header({ session }: { session: any }) {
     const unreadIds = notifications.filter(n => !n.isRead).map(n => n.id);
     if (unreadIds.length === 0) return;
 
-    await markNotificationsAsReadAction(session.userId, unreadIds);
+    await markNotificationsAsReadAction(unreadIds);
     setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
     setUnreadCount(0);
   };
@@ -51,7 +51,7 @@ export default function Header({ session }: { session: any }) {
 
   const handleMarkSelectedAsRead = async () => {
     if (selectedNotifications.length === 0) return;
-    await markNotificationsAsReadAction(session.userId, selectedNotifications);
+    await markNotificationsAsReadAction(selectedNotifications);
     const updatedNotifications = notifications.map(n => selectedNotifications.includes(n.id) ? { ...n, isRead: true } : n);
     setNotifications(updatedNotifications);
     setUnreadCount(updatedNotifications.filter(n => !n.isRead).length);
@@ -60,21 +60,32 @@ export default function Header({ session }: { session: any }) {
 
   const handleDeleteSelected = async () => {
     if (selectedNotifications.length === 0) return;
-    await deleteNotificationsAction(session.userId, selectedNotifications);
+    await deleteNotificationsAction(selectedNotifications);
     const updatedNotifications = notifications.filter(n => !selectedNotifications.includes(n.id));
     setNotifications(updatedNotifications);
     setUnreadCount(updatedNotifications.filter(n => !n.isRead).length);
     setSelectedNotifications([]);
   };
 
+  const isAdmin = session.role === "ADMIN" || session.role === "SUPERADMIN";
   const navLinks = [
-    { name: "Panel", href: "/" },
-    { name: "Historial Ventas", href: "/historial-ventas" },
-    { name: "Manual de Ayuda", href: "/manual" }
+    { name: "Panel", href: "/", icono: "home" },
+    { name: "Vender", href: "/ventas", icono: "shopping_cart" },
+    { name: "Inventario", href: "/inventario", icono: "inventory_2" },
+    { name: "Cuentas", href: "/cuentas-corrientes", icono: "account_balance_wallet" },
+    { name: "Promociones", href: "/promociones", icono: "local_offer" },
+    { name: "Proveedores", href: "/proveedores", icono: "local_shipping" },
+    { name: "Historial", href: "/historial-ventas", icono: "receipt_long" },
+    ...(isAdmin ? [{ name: "Estadísticas", href: "/estadisticas", icono: "monitoring" }] : []),
+    { name: "Manual", href: "/manual", icono: "menu_book" },
   ];
+  // En el Panel los módulos ya están como tarjetas: arriba queda solo el Manual, que el
+  // administrador no tiene entre ellas.
+  const enPanel = pathname === "/";
+  const esActual = (href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
 
   return (
-    <header className="fixed top-0 left-0 w-full z-50 flex items-center justify-between whitespace-nowrap border-b border-solid border-[#ededed] dark:border-[#333] bg-[#f6f6f8] dark:bg-[#191919] px-10 py-3 shadow-sm transition-colors duration-200">
+    <header className="fixed top-0 left-0 w-full z-50 flex items-center justify-between whitespace-nowrap border-b border-solid border-[#ededed] dark:border-[#333] bg-[#f6f6f8] dark:bg-[#191919] h-16 px-4 sm:px-8 shadow-sm transition-colors duration-200">
       <div className="flex items-center gap-8">
         <div className="flex items-center gap-4 text-primary dark:text-white">
           <Link className="size-8 flex items-center justify-center rounded-lg bg-black text-white dark:bg-white dark:text-black transition-colors" href="/">
@@ -84,50 +95,32 @@ export default function Header({ session }: { session: any }) {
         </div>
       </div>
 
-      <div className="flex flex-1 justify-end gap-4 items-center relative">
-        {/* HAMBURGER MENU BUTTON (MOBILE ONLY) */}
-        <button
-          className="md:hidden flex items-center justify-center p-2 rounded-lg text-primary dark:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-colors z-[60] relative"
-          onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-        >
-          <span className="material-symbols-outlined text-3xl">
-            {isMobileMenuOpen ? "close" : "menu"}
-          </span>
-        </button>
+      <div className="flex flex-1 justify-end gap-3 xl:gap-6 items-center">
+        {enPanel && isAdmin && (
+          <Link href="/manual" aria-label="Manual" className="flex items-center justify-center h-11 min-w-11 text-sm font-medium text-neutral-600 hover:text-black transition-colors">
+            <span className="material-symbols-outlined sm:!hidden">menu_book</span>
+            <span className="hidden sm:inline">Manual</span>
+          </Link>
+        )}
 
-        <div className="hidden md:flex items-center gap-9">
-          {navLinks.map((link) => {
-            const isActive = pathname === link.href;
-
-            return (
-              <Link
-                key={link.href}
-                href={link.href}
-                className={`text-sm leading-normal transition-all duration-300 ease-in-out border-b-2 pb-0.5 ${isActive
-                  ? "font-bold border-black text-black"
-                  : "font-medium text-neutral-500 border-transparent hover:text-black hover:border-gray-300"
-                  }`}
-              >
-                {link.name}
-              </Link>
-            );
-          })}
-
-          {(session.role === "ADMIN" || session.role === "SUPERADMIN") && (
+        {!enPanel && <nav aria-label="Principal" className="hidden xl:flex items-center gap-6">
+          {navLinks.map((link) => (
             <Link
-              href="/estadisticas"
-              className={`text-sm leading-normal transition-all duration-300 ease-in-out border-b-2 pb-0.5 ${pathname === "/estadisticas"
+              key={link.href}
+              href={link.href}
+              aria-current={esActual(link.href) ? "page" : undefined}
+              className={`text-sm leading-normal transition-colors border-b-2 py-1 ${esActual(link.href)
                 ? "font-bold border-black text-black"
-                : "font-medium text-neutral-500 border-transparent hover:text-black hover:border-gray-300"
-              }`}
+                : "font-medium text-neutral-600 border-transparent hover:text-black hover:border-gray-300"
+                }`}
             >
-              Estadísticas
+              {link.name}
             </Link>
-          )}
-        </div>
+          ))}
+        </nav>}
 
         {/* AVATAR & DROPDOWN */}
-        <div className="relative flex items-center gap-4">
+        <div className="relative flex items-center gap-2 sm:gap-4">
 
 
 
@@ -138,9 +131,11 @@ export default function Header({ session }: { session: any }) {
                 <div className="fixed inset-0 z-40" onClick={() => setIsNotificationsOpen(false)}></div>
               )}
               <button
-                className={`relative z-50 p-2 rounded-full transition-colors ${isNotificationsOpen ? 'bg-black/5 dark:bg-white/10 text-black dark:text-white' : 'text-neutral-500 hover:text-black dark:text-neutral-400 dark:hover:text-white'}`}
+                aria-label={unreadCount > 0 ? `Notificaciones: ${unreadCount} sin leer` : "Notificaciones"}
+                className={`relative ${isNotificationsOpen ? "z-50" : ""} w-11 h-11 flex items-center justify-center rounded-full transition-colors ${isNotificationsOpen ? 'bg-black/5 dark:bg-white/10 text-black dark:text-white' : 'text-neutral-500 hover:text-black dark:text-neutral-400 dark:hover:text-white'}`}
                 onClick={() => {
                   setIsNotificationsOpen(!isNotificationsOpen);
+                  setIsMobileMenuOpen(false);
                   setIsProfileOpen(false); // Cierra el otro menú
                 }}
                 title="Notificaciones"
@@ -153,7 +148,7 @@ export default function Header({ session }: { session: any }) {
 
               {/* DROPDOWN NOTIFICACIONES */}
               {isNotificationsOpen && (
-                <div className="absolute right-0 top-12 mt-2 w-96 bg-white dark:bg-[#1f1f1f] border border-[#ededed] dark:border-[#333] rounded-2xl shadow-2xl z-50 animate-in fade-in slide-in-from-top-2 overflow-hidden flex flex-col max-h-[85vh]">
+                <div className="fixed inset-x-2 top-[4.5rem] sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:mt-2 sm:w-96 bg-white dark:bg-[#1f1f1f] border border-[#ededed] dark:border-[#333] rounded-2xl shadow-2xl z-50 animate-in fade-in slide-in-from-top-2 overflow-hidden flex flex-col max-h-[85vh]">
                   <div className="px-5 py-4 border-b border-[#ededed] dark:border-[#333] flex flex-col gap-3 bg-gray-50/80 dark:bg-black/40 backdrop-blur-sm z-10 shrink-0">
                     <div className="flex justify-between items-center">
                       <div className="flex items-center gap-2">
@@ -280,7 +275,7 @@ export default function Header({ session }: { session: any }) {
                                 href={notif.linkUrl || "#"}
                                 onClick={() => {
                                   if (isUnread) {
-                                    markNotificationsAsReadAction(session.userId, [notif.id]);
+                                    markNotificationsAsReadAction([notif.id]);
                                     setNotifications(prev => prev.map(n => n.id === notif.id ? { ...n, isRead: true } : n));
                                     setUnreadCount(prev => Math.max(0, prev - 1));
                                   }
@@ -331,9 +326,11 @@ export default function Header({ session }: { session: any }) {
             <button
               onClick={() => {
                 setIsProfileOpen(!isProfileOpen);
+                setIsMobileMenuOpen(false);
                 setIsNotificationsOpen(false);
               }}
-              className="relative z-50 flex items-center justify-center w-10 h-10 rounded-full bg-gradient-to-tr from-blue-500 to-indigo-500 text-white font-bold text-sm shadow-md hover:shadow-lg transition-all overflow-hidden"
+              aria-label="Mi cuenta"
+              className="relative flex items-center justify-center w-10 h-10 rounded-full bg-gradient-to-tr from-blue-500 to-indigo-500 text-white font-bold text-sm shadow-md hover:shadow-lg transition-all overflow-hidden"
             >
               {session.profilePicture ? (
                 <img src={session.profilePicture} alt="Perfil" className="w-full h-full object-cover" />
@@ -369,7 +366,7 @@ export default function Header({ session }: { session: any }) {
                       </Link>
                       <button onClick={() => { setIsRestoreModalOpen(true); setIsProfileOpen(false); }} className="w-full text-left flex items-center gap-2 px-4 py-2.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-[#333] transition-colors cursor-pointer">
                         <span className="material-symbols-outlined text-[16px]">settings_backup_restore</span>
-                        Recuperación (Backup)
+                        Backup
                       </button>
                     </>
                   )}
@@ -393,45 +390,38 @@ export default function Header({ session }: { session: any }) {
           </div>
         </div>
 
-        {/* MOBILE FULLSCREEN MENU */}
-        {isMobileMenuOpen && (
-          <div className="fixed inset-0 z-50 bg-[#f6f6f8]/95 dark:bg-[#191919]/95 backdrop-blur-md md:hidden flex flex-col items-center justify-center animate-in fade-in zoom-in-95 duration-200">
-            <div className="flex flex-col gap-8 w-full px-12 text-center">
-              {navLinks.map((link, index) => {
-                const isActive = pathname === link.href;
+        {!enPanel && <button
+          type="button"
+          className="xl:hidden flex items-center justify-center w-11 h-11 -mr-2 rounded-lg text-primary hover:bg-black/5 transition-colors z-[60] relative"
+          aria-label={isMobileMenuOpen ? "Cerrar menú" : "Abrir menú"}
+          aria-expanded={isMobileMenuOpen}
+          onClick={() => {
+            setIsMobileMenuOpen(!isMobileMenuOpen);
+            setIsProfileOpen(false);
+            setIsNotificationsOpen(false);
+          }}
+        >
+          <span className="material-symbols-outlined text-3xl">{isMobileMenuOpen ? "close" : "menu"}</span>
+        </button>}
 
-                return (
+        {!enPanel && isMobileMenuOpen && (
+          <nav aria-label="Principal" className="xl:hidden fixed inset-x-0 top-16 bottom-0 z-50 bg-white overflow-y-auto overscroll-contain px-4 py-3">
+            <ul className="max-w-lg mx-auto">
+              {navLinks.map((link) => (
+                <li key={link.href} className="border-b border-[#ededed]">
                   <Link
-                    key={link.href}
                     href={link.href}
                     onClick={() => setIsMobileMenuOpen(false)}
-                    className={`text-2xl py-4 border-b border-black/10 dark:border-white/10 transition-all duration-300 animate-in slide-in-from-bottom-4 fade-in`}
-                    style={{ animationDelay: `${index * 100}ms`, animationFillMode: "both" }}
+                    aria-current={esActual(link.href) ? "page" : undefined}
+                    className={`flex items-center gap-4 h-14 px-2 text-lg ${esActual(link.href) ? "font-bold text-black" : "font-medium text-neutral-700"}`}
                   >
-                    <span className={
-                      isActive
-                        ? "font-black text-black dark:text-white"
-                        : "font-medium text-neutral-600 dark:text-neutral-400 hover:text-black dark:hover:text-white"
-                    }>
-                      {link.name}
-                    </span>
+                    <span className="material-symbols-outlined">{link.icono}</span>
+                    {link.name}
                   </Link>
-                );
-              })}
-
-              <button
-                onClick={() => {
-                  setIsMobileMenuOpen(false);
-                  setIsRestoreModalOpen(true);
-                }}
-                className={`flex items-center justify-center gap-3 text-2xl py-4 border-b border-black/10 dark:border-white/10 transition-all duration-300 animate-in slide-in-from-bottom-4 fade-in font-medium text-neutral-600 dark:text-neutral-400 hover:text-black dark:hover:text-white`}
-                style={{ animationDelay: `${navLinks.length * 100}ms`, animationFillMode: "both" }}
-              >
-                <span className="material-symbols-outlined text-3xl">settings_backup_restore</span>
-                Recuperación
-              </button>
-            </div>
-          </div>
+                </li>
+              ))}
+            </ul>
+          </nav>
         )}
       </div>
 

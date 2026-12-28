@@ -1,3 +1,4 @@
+import { sesionDePagina } from "@/lib/permisos";
 import { obtenerPromocionPorId } from "@/actions/promociones";
 import { notFound } from "next/navigation";
 
@@ -6,6 +7,7 @@ import EncabezadoDetallePromocion from "@/components/promociones/EncabezadoDetal
 import InfoPromocion from "@/components/promociones/InfoPromocion";
 
 export default async function DetallePromocionPage(props: { params: Promise<{ id: string }> }) {
+  await sesionDePagina();
   const params = await props.params;
   const id = parseInt(params.id);
   

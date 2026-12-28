@@ -13,7 +13,7 @@ import TablaProductos from "@/components/Inventario/TablaProductos";
 // Hooks
 import { useProductos } from "@/hooks/useProductos";
 
-function InventarioContent({ isAdmin = true }: { isAdmin?: boolean }) {
+function InventarioContent({ isAdmin = true, categorias }: { isAdmin?: boolean; categorias: string[] }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -92,13 +92,6 @@ function InventarioContent({ isAdmin = true }: { isAdmin?: boolean }) {
     setIsReady(true);
   }, [debouncedBusqueda, currentCategory, currentStock, currentMinPrice, currentMaxPrice, currentSort, currentPage, recargar]);
 
-  const categoriasUnicas = useMemo(() => {
-    const tipos = productos
-      .map(p => p.tipo)
-      .filter((t): t is string => t !== null && t.trim() !== "");
-    return Array.from(new Set(tipos));
-  }, [productos]);
-
   // --- MANEJADORES ---
   const handleApplyFilters = (filtros: any) => {
     router.push(`${pathname}?${createQueryString({
@@ -133,7 +126,7 @@ function InventarioContent({ isAdmin = true }: { isAdmin?: boolean }) {
   return (
     <main className="flex flex-1 flex-col items-center py-8 px-4 sm:px-10 md:px-20 lg:px-40 w-full max-w-360 mx-auto overflow-hidden relative min-h-screen bg-[#f6f6f8] dark:bg-[#101622]">
 
-      <FilterModal isOpen={showFilters} onClose={() => setShowFilters(false)} onApply={handleApplyFilters} currentFilters={activeFilters} categoriasDisponibles={categoriasUnicas} />
+      <FilterModal isOpen={showFilters} onClose={() => setShowFilters(false)} onApply={handleApplyFilters} currentFilters={activeFilters} categoriasDisponibles={categorias} />
       <Ordenar isOpen={mostrarOrdenar} onClose={() => setMostrarOrdenar(false)} onAplicar={handleApplySort} currentSort={currentSort} />
 
       <div className="w-full flex flex-col gap-6 h-full">
@@ -221,10 +214,10 @@ function InventarioContent({ isAdmin = true }: { isAdmin?: boolean }) {
   );
 }
 
-export default function InventarioClient({ isAdmin = true }: { isAdmin?: boolean }) {
+export default function InventarioClient({ isAdmin = true, categorias }: { isAdmin?: boolean; categorias: string[] }) {
   return (
     <Suspense fallback={<div className="flex h-screen w-full items-center justify-center"><span className="material-symbols-outlined animate-spin text-3xl">progress_activity</span></div>}>
-      <InventarioContent isAdmin={isAdmin} />
+      <InventarioContent isAdmin={isAdmin} categorias={categorias} />
     </Suspense>
   );
 }

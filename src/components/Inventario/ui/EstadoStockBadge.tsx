@@ -1,3 +1,5 @@
+import { cantidadConUnidad, tieneStockBajo } from "@/lib/unidades";
+
 interface EstadoStockBadgeProps {
   stock: number;
   esPorPeso: boolean;
@@ -7,10 +9,8 @@ interface EstadoStockBadgeProps {
 
 export default function EstadoStockBadge({ stock, esPorPeso, className = "", showText = true }: EstadoStockBadgeProps) {
   // 1. Definimos umbrales
-  const isZero = stock === 0;
-  const umbralBajo = esPorPeso ? 1000 : 20; // 1kg o 20 unidades
-  const isLow = stock > 0 && stock <= umbralBajo;
-  const isGood = stock > umbralBajo;
+  const isZero = stock <= 0;
+  const isLow = stock > 0 && tieneStockBajo(stock, esPorPeso);
 
   // 2. Determinamos las clases y el icono
   let stockColorClass = "";
@@ -31,20 +31,10 @@ export default function EstadoStockBadge({ stock, esPorPeso, className = "", sho
     textoEstado = "En Stock";
   }
 
-  // 3. Formateamos el texto del stock (Ej: 1.50 kg, 500 gr, 20 uds.)
-  let displayStock = "";
-  if (esPorPeso) {
-    if (stock >= 1000) {
-      displayStock = `${(stock / 1000).toFixed(2)} kg`;
-    } else {
-      displayStock = `${stock} gr`;
-    }
-  } else {
-    displayStock = `${stock} ${stock === 1 ? "ud." : "uds."}`;
-  }
+  const displayStock = cantidadConUnidad(stock, esPorPeso);
 
   return (
-    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold ${stockColorClass} ${className}`}>
+    <span className={`inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-xs font-bold ${stockColorClass} ${className}`}>
       <span className="material-symbols-outlined text-[16px] mr-1.5">{icon}</span>
       {showText ? (
         <span className="flex gap-1.5 items-center">

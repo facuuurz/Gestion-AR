@@ -2,16 +2,19 @@
 
 import { useState, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
+import { useRouter } from "next/navigation";
+import { toast } from "react-hot-toast";
+import { prepararFoto } from "@/lib/imagen";
 import { updateProfilePicture } from "@/actions/usuarios";
 import { Camera, Trash2, Upload } from "lucide-react";
 
 interface ProfilePictureProps {
-  userId: number;
   initials: string;
   currentPicture?: string | null;
 }
 
-export default function ProfilePicture({ userId, initials, currentPicture }: ProfilePictureProps) {
+export default function ProfilePicture({ initials, currentPicture }: ProfilePictureProps) {
+  const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
   const [picture, setPicture] = useState(currentPicture);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -24,40 +27,32 @@ export default function ProfilePicture({ userId, initials, currentPicture }: Pro
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (file.size > 5 * 1024 * 1024) {
-      alert("La imagen no debe superar los 5MB.");
-      return;
-    }
-    if (!file.type.startsWith("image/")) {
-      alert("Por favor selecciona una imagen válida.");
-      return;
-    }
+    e.target.value = ""; // para poder elegir la misma foto de nuevo
 
     setIsModalOpen(false);
     setIsLoading(true);
-
-    const reader = new FileReader();
-    reader.onloadend = async () => {
-      const base64String = reader.result as string;
-      const result = await updateProfilePicture(userId, base64String);
-      if (result.success) {
-        setPicture(base64String);
-      } else {
-        alert(result.error);
-      }
+    try {
+      const foto = await prepararFoto(file);
+      const result = await updateProfilePicture(foto);
+      if (!result.success) throw new Error(result.error);
+      setPicture(foto);
+      router.refresh();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "No se pudo guardar la foto.");
+    } finally {
       setIsLoading(false);
-    };
-    reader.readAsDataURL(file);
+    }
   };
 
   const handleRemovePicture = async () => {
     setIsLoading(true);
     setIsModalOpen(false);
-    const result = await updateProfilePicture(userId, "");
+    const result = await updateProfilePicture("");
     if (result.success) {
       setPicture(null);
+      router.refresh();
     } else {
-      alert(result.error);
+      toast.error(result.error);
     }
     setIsLoading(false);
   };
@@ -88,7 +83,7 @@ export default function ProfilePicture({ userId, initials, currentPicture }: Pro
             </div>
             <div>
               <p className="text-sm font-semibold">Cargar nueva imagen</p>
-              <p className="text-xs text-white/60">JPG, PNG o GIF · Máximo 5MB</p>
+              <p className="text-xs text-white/60">JPG o PNG</p>
             </div>
           </button>
 
@@ -124,7 +119,9 @@ export default function ProfilePicture({ userId, initials, currentPicture }: Pro
   return (
     <div className="flex flex-col items-center">
       {/* Avatar clickeable */}
-      <div
+      <button
+        type="button"
+        aria-label="Cambiar foto de perfil"
         onClick={() => setIsModalOpen(true)}
         className="relative w-24 h-24 rounded-full bg-gradient-to-tr from-blue-500 to-indigo-500 text-white flex items-center justify-center text-4xl font-bold shadow-lg mb-4 cursor-pointer overflow-hidden group border-4 border-white"
         title="Cambiar foto de perfil"
@@ -146,7 +143,7 @@ export default function ProfilePicture({ userId, initials, currentPicture }: Pro
             <div className="w-6 h-6 border-2 border-white border-t-transparent rounded-full animate-spin" />
           </div>
         )}
-      </div>
+      </button>
 
       <input
         type="file"

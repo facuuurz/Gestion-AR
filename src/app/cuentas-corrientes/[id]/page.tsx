@@ -1,3 +1,4 @@
+import { sesionDePagina } from "@/lib/permisos";
 import { obtenerClientePorId, obtenerMovimientosCliente } from "@/actions/cuentas-corrientes";
 import { notFound } from "next/navigation";
 
@@ -11,6 +12,7 @@ interface PageProps {
 }
 
 export default async function DetalleClientePage({ params }: PageProps) {
+  await sesionDePagina();
   const { id } = await params;
   
   const clienteId = parseInt(id);

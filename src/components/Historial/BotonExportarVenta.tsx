@@ -1,28 +1,11 @@
 "use client";
 
 import { useState } from "react";
-
-interface ProductoExport {
-  nombre: string;
-  sku: string;
-  cantidad: string;
-  precioUnitario: string;
-  precioPromocional: string | null;
-  subtotal: string;
-}
-
-interface DatosVentaExport {
-  idVisual: string;
-  fecha: string;
-  hora: string;
-  cliente: string;
-  vendedor: string;
-  productos: ProductoExport[];
-  totalFinal: string;
-}
+import { toast } from "react-hot-toast";
+import type { DetalleVenta } from "@/lib/venta-pdf";
 
 interface Props {
-  venta: DatosVentaExport;
+  venta: DetalleVenta;
 }
 
 export default function BotonExportarVenta({ venta }: Props) {
@@ -51,7 +34,7 @@ export default function BotonExportarVenta({ venta }: Props) {
         ["Total Final", venta.totalFinal],
         [],
         // === TABLA DE PRODUCTOS ===
-        ["Producto", "SKU / Cód. Barra", "Cantidad", "Precio de Lista", "Precio Cobrado", "Subtotal"],
+        ["Producto", "SKU / Cód. Barra", "Cantidad", "Precio", "Subtotal"],
       ];
 
       for (const prod of venta.productos) {
@@ -60,7 +43,6 @@ export default function BotonExportarVenta({ venta }: Props) {
           prod.sku,
           prod.cantidad,
           prod.precioUnitario,
-          prod.precioPromocional ?? prod.precioUnitario,
           prod.subtotal,
         ]);
       }
@@ -73,8 +55,7 @@ export default function BotonExportarVenta({ venta }: Props) {
         { wch: 32 }, // col B
         { wch: 14 }, // col C
         { wch: 18 }, // col D
-        { wch: 18 }, // col E
-        { wch: 16 }, // col F
+        { wch: 16 }, // col E
       ];
 
       const wb = XLSX.utils.book_new();
@@ -84,6 +65,7 @@ export default function BotonExportarVenta({ venta }: Props) {
       XLSX.writeFile(wb, nombreArchivo);
     } catch (err) {
       console.error("Error al exportar a Excel:", err);
+      toast.error("No se pudo generar el Excel. Probá de nuevo.");
     } finally {
       setLoading(false);
     }
@@ -93,7 +75,7 @@ export default function BotonExportarVenta({ venta }: Props) {
     <button
       onClick={handleExport}
       disabled={loading}
-      className="px-5 h-11 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 border border-emerald-700 rounded-lg text-white font-semibold text-sm transition-colors flex items-center gap-2 cursor-pointer"
+      className="px-5 h-11 justify-center bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 border border-emerald-700 rounded-lg text-white font-semibold text-sm transition-colors flex items-center gap-2 cursor-pointer"
     >
       <span className="material-symbols-outlined text-lg">
         {loading ? "hourglass_empty" : "download"}

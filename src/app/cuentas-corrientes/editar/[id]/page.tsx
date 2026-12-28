@@ -1,12 +1,11 @@
+import { sesionDePagina } from "@/lib/permisos";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { obtenerClientePorId, actualizarCliente, eliminarCliente } from "@/actions/cuentas-corrientes";
 import EditarClienteForm from "@/components/Cuentas-corrientes/EditarClienteForm"; // Ajusta la ruta si es necesario
-import { getSession } from "@/lib/session";
 
 export default async function EditarClientePage(props: { params: Promise<{ id: string }> }) {
-  const session = await getSession();
-  if (session?.role === 'EMPLEADO') redirect('/');
+  await sesionDePagina("admin");
   const params = await props.params;
   const id = parseInt(params.id);
   

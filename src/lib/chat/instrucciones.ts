@@ -1,5 +1,5 @@
 import type { SessionPayload } from "@/lib/session";
-import { formatearDiaLargo, formatearFechaHora } from "./fechas";
+import { formatearDiaLargo, formatearFechaHora } from "@/lib/fechas";
 
 export function crearInstrucciones(sesion: SessionPayload, ahora = new Date()): string {
   const esAdmin = sesion.role === "ADMIN" || sesion.role === "SUPERADMIN";

@@ -1,21 +1,17 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import Header from "@/components/Header/Header";
 import ChatBot from "@/components/ChatBot/ChatBot";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
-import { Plus_Jakarta_Sans, Geist } from "next/font/google";
+import { Geist } from "next/font/google";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { Toaster } from "react-hot-toast";
 import { cn } from "@/lib/utils";
 import { prisma } from "@/lib/prisma";
 
 const geist = Geist({subsets:['latin'],variable:'--font-sans'});
-
-const jakarta = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  variable: "--font-jakarta",
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   title: "GestionAR - Inicio",
@@ -25,12 +21,21 @@ export const metadata: Metadata = {
   },
 };
 
+// Todo depende de quién inició sesión: ninguna página se puede generar por adelantado.
+export const dynamic = "force-dynamic";
+
+export const viewport: Viewport = { themeColor: "#f6f6f8" };
+
 export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   const session = await getSession();
+
+  // Hay cookie pero ya no vale: borraron al usuario, cambió la contraseña o se reinició la demo.
+  if (!session && (await cookies()).get("session")?.value) redirect("/login?vencida=1");
+
   let userProfile = null;
 
   if (session) {
@@ -40,14 +45,17 @@ export default async function RootLayout({
     });
   }
 
-  const enrichedSession = session ? JSON.parse(JSON.stringify({ ...session, profilePicture: userProfile?.profilePicture })) : null;
+  const enrichedSession = session ? {
+        userId: session.userId,
+        username: session.username,
+        name: session.name,
+        role: session.role,
+        profilePicture: userProfile?.profilePicture,
+      } : null;
 
   return (
     <html lang="es" suppressHydrationWarning className={cn("font-sans", geist.variable)}>
-      <head>
-        <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap" rel="stylesheet" />
-      </head>
-      <body className={`antialiased ${jakarta.variable}`}>
+      <body className="antialiased">
         <ThemeProvider
           attribute="class"
           defaultTheme="light"
@@ -64,7 +72,7 @@ export default async function RootLayout({
             </main>
 
             {session && (
-              <footer className="flex flex-col gap-6 px-5 py-10 text-center border-t border-[#ededed]">
+              <footer className="flex flex-col gap-6 px-5 pt-10 pb-28 sm:pb-10 text-center border-t border-[#ededed]">
                 <p className="text-neutral-400 text-sm font-normal">
                   © {new Date().getFullYear()} GestionAR Inc. Todos los derechos reservados.
                 </p>
@@ -75,7 +83,7 @@ export default async function RootLayout({
               // El key descarta la conversación si cambia el usuario en el mismo navegador.
               <ChatBot key={session.userId} esAdmin={session.role === "ADMIN" || session.role === "SUPERADMIN"} />
             )}
-            <Toaster position="bottom-left" />
+            <Toaster position="bottom-left" containerStyle={{ bottom: 96 }} />
           </div>
         </ThemeProvider>
       </body>

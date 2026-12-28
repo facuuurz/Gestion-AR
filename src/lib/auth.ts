@@ -1,78 +1,47 @@
 "use server";
 
-import { createSession, deleteSession } from "./session";
-import { compare, hash } from "bcryptjs";
+import { compare } from "bcryptjs";
 import { redirect } from "next/navigation";
+import { ipDelPedido, olvidarIntentos, registrarIntento } from "@/lib/intentos";
 import { prisma } from "@/lib/prisma";
+import { createSession, deleteSession } from "./session";
 
-export async function login(prevState: any, formData: FormData) {
-  const identifier = formData.get("username") as string;
-  const password = formData.get("password") as string;
+// Se compara contra este hash cuando el usuario no existe, para que la respuesta tarde lo mismo
+// y no se pueda adivinar qué usuarios hay midiendo el tiempo.
+const HASH_FALSO = "$2b$10$ytI3Hql28r3UAucWthNFEe/tdHTmq07dj5n/Ml3De6CtamnndtPeS";
+
+export async function login(_prevState: unknown, formData: FormData): Promise<{ error?: string; username?: string }> {
+  const identifier = String(formData.get("username") ?? "").trim();
+  const password = String(formData.get("password") ?? "");
 
   if (!identifier || !password) {
     return { error: "Por favor, ingresa usuario y contraseña." };
   }
 
+  const claveIntentos = `login:${await ipDelPedido()}:${identifier.toLowerCase()}`;
+  const espera = registrarIntento(claveIntentos, 8, 15);
+  if (espera > 0) {
+    return { username: identifier, error: `Demasiados intentos. Probá de nuevo en ${espera} minutos.` };
+  }
+
   // Buscar por username o email
   const user = await prisma.user.findFirst({
-    where: {
-      OR: [
-        { username: identifier },
-        { email: identifier },
-      ],
-    },
+    where: { OR: [{ username: identifier }, { email: identifier }] },
   });
 
-  if (!user) {
-    return { error: "Credenciales inválidas." };
+  const isMatch = await compare(password, user?.passwordHash ?? HASH_FALSO);
+  if (!user || !isMatch) {
+    return { username: identifier, error: "Credenciales inválidas." };
   }
 
-  // Verificar contraseña
-  const isMatch = await compare(password, user.passwordHash);
+  olvidarIntentos(claveIntentos);
+  await prisma.user.update({ where: { id: user.id }, data: { lastActive: new Date() } });
+  await createSession(user, formData.get("remember-me") === "on");
 
-  if (!isMatch) {
-    return { error: "Credenciales inválidas." };
-  }
-
-  // Actualizar lastActive
-  await prisma.user.update({
-    where: { id: user.id },
-    data: { lastActive: new Date() },
-  });
-
-  // Crear la sesión en la cookie
-  await createSession(user.id, user.role, user.username, user.name);
-
-  // Redirigir al inicio correspondiente
   redirect("/");
 }
 
 export async function logout() {
   await deleteSession();
   redirect("/login");
-}
-
-export async function createInitialAdmin() {
-  // Solo para entorno de desarrollo o inicialización
-  const exist = await prisma.user.findFirst({
-    where: { role: "ADMIN" }
-  });
-
-  if (exist) {
-    return { error: "Ya existe un administrador." };
-  }
-
-  const hashedPassword = await hash("admin123", 10);
-
-  const admin = await prisma.user.create({
-    data: {
-      username: "admin",
-      email: "admin@gestionar.com",
-      passwordHash: hashedPassword,
-      role: "ADMIN",
-      name: "Administrador Principal",
-    }
-  });
-
-  return { success: true, user: admin.username };
 }

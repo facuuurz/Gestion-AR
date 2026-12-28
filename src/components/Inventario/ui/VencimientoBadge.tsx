@@ -1,3 +1,5 @@
+import { formatearSoloFecha, hoyComoFecha } from "@/lib/fechas";
+
 interface VencimientoBadgeProps {
   fechaVencimiento: Date | string | null | undefined;
   className?: string;
@@ -14,10 +16,7 @@ export default function VencimientoBadge({ fechaVencimiento, className = "", sho
   }
 
   const fechaObj = new Date(fechaVencimiento);
-  const hoy = new Date();
-  
-  const diffTime = fechaObj.getTime() - hoy.getTime();
-  const diasRestantes = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+  const diasRestantes = Math.round((fechaObj.getTime() - hoyComoFecha().getTime()) / 86_400_000);
 
   const baseClass = "font-bold px-2 py-0.5 rounded text-xs inline-flex items-center gap-1";
   let colorClass = "text-neutral-600 bg-neutral-100 dark:bg-neutral-800 dark:text-neutral-300";
@@ -28,11 +27,10 @@ export default function VencimientoBadge({ fechaVencimiento, className = "", sho
     statusText = "Vencido";
   } else if (diasRestantes <= 30) {
     colorClass = "text-orange-600 bg-orange-50 dark:bg-orange-900/20 dark:text-orange-300";
-    statusText = `Vence en ${diasRestantes}d`;
+    statusText = diasRestantes === 0 ? "Vence hoy" : `Vence en ${diasRestantes}d`;
   }
 
-  // Formato DD/MM/YYYY en UTC local (o directamente toLocaleDateString si prefieres)
-  const formattedDate = fechaObj.toLocaleDateString();
+  const formattedDate = formatearSoloFecha(fechaObj);
 
   return (
     <div className={`flex flex-col items-center ${className}`}>

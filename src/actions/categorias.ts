@@ -1,10 +1,12 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
+import { exigirAdmin, exigirSesion } from "@/lib/permisos";
 import { revalidatePath } from "next/cache";
 
 export async function crearCategoria(nombre: string) {
   try {
+    await exigirAdmin();
     // Validamos que no esté vacío
     if (!nombre || nombre.trim().length === 0) {
       return { success: false, message: "El nombre no puede estar vacío" };
@@ -31,6 +33,7 @@ export async function crearCategoria(nombre: string) {
 // También necesitaremos esto para llenar el Dropdown luego
 export async function obtenerCategorias() {
   try {
+    await exigirSesion();
     return await prisma.categoria.findMany({
       orderBy: { nombre: 'asc' }
     });

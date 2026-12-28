@@ -7,6 +7,7 @@ import { buscarProductosParaPromocion, State } from "@/actions/promociones";
 
 // Importamos nuestros componentes UI
 import InputConIcono from "@/components/promociones/ui/InputConIcono";
+import { importe } from "@/lib/unidades";
 import BotonAccion from "@/components/promociones/ui/BotonAccion";
 
 type ProductoSeleccionado = {
@@ -150,7 +151,7 @@ export default function FormularioPromocion({ actionFunc, initialData }: Formula
         ...productosSeleccionados,
         { 
           producto: prod, 
-          cantidad: 1,
+          cantidad: prod.esPorPeso ? 100 : 1, // gramos en los productos por peso
           precioPromoUnitario: Number(prod.precio) || 0 
         }
       ]);
@@ -168,7 +169,7 @@ export default function FormularioPromocion({ actionFunc, initialData }: Formula
     setProductosSeleccionados(prevItems =>
       prevItems.map(item => {
         if (item.producto.id === id) {
-          const nuevaCantidad = item.cantidad + delta;
+          const nuevaCantidad = item.cantidad + delta * (item.producto.esPorPeso ? 50 : 1);
           return { ...item, cantidad: nuevaCantidad > 0 ? nuevaCantidad : 1 };
         }
         return item;
@@ -213,7 +214,7 @@ export default function FormularioPromocion({ actionFunc, initialData }: Formula
 
   const totalGeneral = productosSeleccionados.reduce((acc, item) => {
     const cant = item.cantidad || 0;
-    return acc + (cant * item.precioPromoUnitario);
+    return acc + importe(item.precioPromoUnitario, cant, item.producto.esPorPeso);
   }, 0);
 
 
@@ -373,7 +374,7 @@ export default function FormularioPromocion({ actionFunc, initialData }: Formula
                         <p className="font-semibold text-sm text-slate-900 dark:text-white">{prod.nombre}</p>
                         <p className="text-xs text-slate-500 dark:text-slate-400">{prod.codigoBarra}</p>
                       </div>
-                      <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400">{formatCurrency(prod.precio)}</span>
+                      <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400">{formatCurrency(prod.precio)}{prod.esPorPeso && " /kg"}</span>
                     </div>
                   ))}
                 </div>
@@ -425,15 +426,15 @@ export default function FormularioPromocion({ actionFunc, initialData }: Formula
                     </div>
 
                     {/* Controles */}
-                    <div className="flex items-center justify-between xl:justify-end gap-6 w-full xl:w-auto">
+                    <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-end justify-between xl:justify-end gap-4 sm:gap-6 w-full xl:w-auto">
                       
                       {/* INPUT: Precio Promo Unitario */}
-                      <div className="flex flex-col items-start xl:items-center">
-                        <span className="text-[10px] uppercase tracking-wider text-slate-400 dark:text-slate-500 font-bold mb-1">Precio Promo</span>
+                      <div className="flex flex-col sm:items-start xl:items-center min-w-0">
+                        <span className="text-[10px] uppercase tracking-wider text-slate-400 dark:text-slate-500 font-bold mb-1">{item.producto.esPorPeso ? "Precio por kg" : "Precio Promo"}</span>
                         <div className="flex items-center bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-lg overflow-hidden h-[34px]">
                           <span className="pl-3 pr-1 text-slate-400 text-sm">$</span>
                           <input 
-                            className="w-24 p-1 text-sm bg-transparent border-0 text-slate-900 dark:text-white focus:ring-0 font-medium focus:outline-none" 
+                            className="w-full sm:w-24 p-1 text-sm bg-transparent border-0 text-slate-900 dark:text-white focus:ring-0 font-medium focus:outline-none" 
                             type="number"
                             min="0"
                             step="0.01"
@@ -445,18 +446,18 @@ export default function FormularioPromocion({ actionFunc, initialData }: Formula
                       </div>
 
                       {/* INPUT: Cantidad */}
-                      <div className="flex flex-col items-center">
-                        <span className="text-[10px] uppercase tracking-wider text-slate-400 dark:text-slate-500 font-bold mb-1">Cantidad</span>
+                      <div className="flex flex-col sm:items-center min-w-0">
+                        <span className="text-[10px] uppercase tracking-wider text-slate-400 dark:text-slate-500 font-bold mb-1">{item.producto.esPorPeso ? "Gramos" : "Cantidad"}</span>
                         <div className="flex items-center bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-lg overflow-hidden">
                           <button 
                             type="button"
                             onClick={() => modificarCantidadBotones(item.producto.id, -1)}
-                            className="px-2 py-1.5 text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors focus:outline-none cursor-pointer"
+                            className="shrink-0 px-2.5 py-2 text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors focus:outline-none cursor-pointer"
                           >
                             <span className="material-symbols-outlined text-sm font-bold">remove</span>
                           </button>
                           <input 
-                            className="w-16 p-1 text-center text-sm bg-transparent border-0 text-slate-900 dark:text-white focus:ring-0 font-medium focus:outline-none appearance-none" 
+                            className="w-full min-w-0 sm:w-16 p-1 text-center text-sm bg-transparent border-0 text-slate-900 dark:text-white focus:ring-0 font-medium focus:outline-none appearance-none" 
                             type="number"
                             min="1"
                             value={item.cantidad === 0 ? "" : item.cantidad}
@@ -466,7 +467,7 @@ export default function FormularioPromocion({ actionFunc, initialData }: Formula
                           <button 
                             type="button"
                             onClick={() => modificarCantidadBotones(item.producto.id, 1)}
-                            className="px-2 py-1.5 text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors focus:outline-none cursor-pointer"
+                            className="shrink-0 px-2.5 py-2 text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-600 transition-colors focus:outline-none cursor-pointer"
                           >
                             <span className="material-symbols-outlined text-sm font-bold">add</span>
                           </button>
@@ -474,17 +475,17 @@ export default function FormularioPromocion({ actionFunc, initialData }: Formula
                       </div>
 
                       {/* SUBTOTAL */}
-                      <div className="flex flex-col items-end min-w-[100px]">
+                      <div className="flex flex-col sm:items-end min-w-[100px]">
                         <span className="text-[10px] uppercase tracking-wider text-slate-400 dark:text-slate-500 font-bold mb-1">Subtotal</span>
                         <span className="text-sm font-bold text-slate-900 dark:text-white">
-                          {formatCurrency((item.cantidad || 0) * item.precioPromoUnitario)}
+                          {formatCurrency(importe(item.precioPromoUnitario, item.cantidad || 0, item.producto.esPorPeso))}
                         </span>
                       </div>
 
                       <button 
                         type="button"
                         onClick={() => quitarProducto(item.producto.id)}
-                        className="cursor-pointer h-9 w-9 bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/40 text-red-600 dark:text-red-400 rounded-lg flex items-center justify-center transition-colors shadow-sm border border-red-100 dark:border-red-900/30" 
+                        className="cursor-pointer h-11 w-11 sm:h-9 sm:w-9 justify-self-end bg-red-50 hover:bg-red-100 dark:bg-red-900/20 dark:hover:bg-red-900/40 text-red-600 dark:text-red-400 rounded-lg flex items-center justify-center transition-colors shadow-sm border border-red-100 dark:border-red-900/30" 
                         title="Eliminar"
                       >
                         <span className="material-symbols-outlined text-xl">delete</span>
@@ -526,7 +527,6 @@ export default function FormularioPromocion({ actionFunc, initialData }: Formula
               label="Fecha de Inicio"
               name="fechaInicio"
               type="date"
-              min={new Date().toISOString().split('T')[0]}
               iconName="calendar_today"
               iconColorClass="bg-teal-100 dark:bg-teal-900/30 text-teal-600 dark:text-teal-400"
               value={fechaInicio}
@@ -541,7 +541,7 @@ export default function FormularioPromocion({ actionFunc, initialData }: Formula
               label="Fecha de Fin"
               name="fechaFin"
               type="date"
-              min={new Date().toISOString().split('T')[0]}
+              min={fechaInicio || undefined}
               iconName="event_busy"
               iconColorClass="bg-pink-100 dark:bg-pink-900/30 text-pink-600 dark:text-pink-400"
               value={fechaFin}
@@ -563,7 +563,7 @@ export default function FormularioPromocion({ actionFunc, initialData }: Formula
           
           <BotonAccion 
             type="submit"
-            isPending={isPending}
+            isPending={isPending || !!state.success}
             texto="Guardar Promoción"
             icono="save"
           />

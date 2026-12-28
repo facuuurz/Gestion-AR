@@ -1,5 +1,4 @@
-import { getSession } from "@/lib/session";
-import { redirect } from "next/navigation";
+import { sesionDePagina } from "@/lib/permisos";
 import NewUserForm from "./NewUserForm";
 
 export const metadata = {
@@ -7,11 +6,7 @@ export const metadata = {
 };
 
 export default async function NuevoEmpleadoPage() {
-  const session = await getSession();
-
-  if (!session || (session.role !== "ADMIN" && session.role !== "SUPERADMIN")) {
-    redirect("/");
-  }
+  const session = await sesionDePagina("admin");
 
   return <NewUserForm currentUserRole={session.role} />;
 }

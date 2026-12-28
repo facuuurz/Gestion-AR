@@ -1,6 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
+import { exigirSesion } from "@/lib/permisos";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -12,7 +13,7 @@ const clienteSchema = z.object({
   nombre: z.string()
     .min(1, "El nombre del cliente es obligatorio")
     .max(50, "El nombre no puede tener más de 50 caracteres")
-    .regex(/^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$/, "El nombre solo puede contener letras y espacios")
+    .regex(/^[\p{L}\p{N}\s.,&'()/°-]+$/u, "El nombre tiene un carácter que no se puede usar")
     .trim(),
   cuit: z.string()
     .trim()
@@ -23,8 +24,9 @@ const clienteSchema = z.object({
   telefono: z.string()
     .trim()
     .min(1, "El teléfono es obligatorio")
-    .refine((val) => /^\+?[0-9]+$/.test(val), {
-      message: "Solo números (ej: 112233) o + al inicio",
+    .transform((val) => val.replace(/[\s().-]/g, "")) // "+54 11 1234-5678" se guarda sin separadores
+    .refine((val) => /^\+?[0-9]{6,15}$/.test(val), {
+      message: "Escribí un teléfono válido (ej: 343 4123456)",
     }),
   email: z.string()
     .trim()
@@ -77,6 +79,7 @@ export async function obtenerClientes(filtros?: {
   page?: number;
 }) {
   try {
+    await exigirSesion();
     const where: any = {};
 
     if (filtros?.query) {
@@ -84,13 +87,14 @@ export async function obtenerClientes(filtros?: {
         { nombre: { contains: filtros.query, mode: "insensitive" } },
         { cuit: { contains: filtros.query, mode: "insensitive" } },
       ];
-      if (!isNaN(Number(filtros.query))) {
+      if (/^\d{1,9}$/.test(filtros.query.trim())) {
         where.OR.push({ id: Number(filtros.query) });
       }
     }
 
     if (filtros?.estado && filtros.estado !== "Todos") {
-      where.estado = filtros.estado;
+      // Por el saldo, que es la verdad: la columna "estado" puede haber quedado vieja.
+      where.AND = [{ saldo: filtros.estado === "Deudor" ? { lt: 0 } : { gte: 0 } }];
     }
 
     if (filtros?.minSaldo || filtros?.maxSaldo) {
@@ -103,8 +107,8 @@ export async function obtenerClientes(filtros?: {
     switch (filtros?.sort) {
       case "nombre-asc": orderBy = { nombre: 'asc' }; break;
       case "nombre-desc": orderBy = { nombre: 'desc' }; break;
-      case "saldo-mayor": orderBy = { saldo: 'desc' }; break;
-      case "saldo-menor": orderBy = { saldo: 'asc' }; break;
+      case "saldo-desc": orderBy = { saldo: 'desc' }; break;
+      case "saldo-asc": orderBy = { saldo: 'asc' }; break;
       case "antiguos": orderBy = { createdAt: 'asc' }; break;
     }
 
@@ -268,10 +272,8 @@ export async function actualizarCliente(id: number, prevState: State, formData: 
         return { message: "El cliente no existe." };
     }
 
-    const nuevoSaldo = validatedFields.data.saldo ?? cuentaActual.saldo.toNumber();
-    const nuevaFechaNegativo = calcularFechaNegativo(nuevoSaldo, cuentaActual.saldoNegativoDesde);
-    const nuevoEstado = calcularEstado(nuevoSaldo, nuevaFechaNegativo);
-
+    // El saldo no se toca acá: cambia solo con ventas y pagos. Guardarlo desde el formulario
+    // pisaría una venta hecha mientras estaba abierto.
     await prisma.cuenta_corriente.update({
       where: { id },
       data: {
@@ -281,9 +283,6 @@ export async function actualizarCliente(id: number, prevState: State, formData: 
         email: validatedFields.data.email,
         direccion: validatedFields.data.direccion || null,
         ciudad: validatedFields.data.ciudad || null,
-        saldo: nuevoSaldo,
-        estado: nuevoEstado,
-        saldoNegativoDesde: nuevaFechaNegativo,
       },
     });
 
@@ -305,6 +304,7 @@ export async function actualizarCliente(id: number, prevState: State, formData: 
 // --- 6. OBTENER CLIENTE INDIVIDUAL ---
 export async function obtenerClientePorId(id: number) {
   try {
+    await exigirSesion();
     const cuenta = await prisma.cuenta_corriente.findUnique({
       where: { id },
     });
@@ -350,6 +350,10 @@ export async function eliminarCliente(id: number) {
 // --- 8. ACTUALIZAR SALDO Y REGISTRAR MOVIMIENTO ---
 export async function actualizarSaldoCliente(id: number, monto: number) {
   try {
+    await exigirSesion();
+    if (!Number.isFinite(monto) || monto === 0) {
+      return { success: false, message: "Ingresá un monto válido." };
+    }
     const esCredito = monto > 0;
     const tipo = esCredito ? "CREDITO" : "DEBITO";
     const descripcion = esCredito ? "Pago recibido / Ajuste a favor" : "Ajuste de deuda / Cargo";
@@ -399,6 +403,7 @@ export async function actualizarSaldoCliente(id: number, monto: number) {
 // --- 9. OBTENER HISTORIAL DE MOVIMIENTOS ---
 export async function obtenerMovimientosCliente(id: number) {
   try {
+    await exigirSesion();
     const movimientos = await prisma.movimiento.findMany({
       where: { cuentaCorrienteId: id },
       orderBy: { fecha: 'desc' },

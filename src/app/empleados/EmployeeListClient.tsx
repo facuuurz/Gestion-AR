@@ -99,7 +99,7 @@ export default function EmployeeListClient({ empleados, currentUserRole }: { emp
             <button 
               key={role}
               onClick={() => setRoleFilter(role)}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition-all whitespace-nowrap ${
+              className={`grow px-2.5 sm:px-4 py-2.5 rounded-lg text-sm font-medium transition-all whitespace-nowrap ${
                 roleFilter === role 
                   ? "bg-white dark:bg-[#444] text-black dark:text-white shadow-sm" 
                   : "text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
@@ -132,7 +132,7 @@ export default function EmployeeListClient({ empleados, currentUserRole }: { emp
       {/* Tabla */}
       <div className="bg-white dark:bg-[#1f1f1f] rounded-2xl border border-[#ededed] dark:border-[#333] overflow-hidden shadow-sm">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+          <table className="tabla-movil w-full text-left border-collapse">
             <thead>
               <tr className="bg-gray-50 dark:bg-[#2a2a2a] border-b border-[#ededed] dark:border-[#333] text-sm text-gray-500 dark:text-gray-400">
                 <th className="px-6 py-4 font-semibold">Nombre del Empleado</th>
@@ -150,8 +150,8 @@ export default function EmployeeListClient({ empleados, currentUserRole }: { emp
                 
                 return (
                   <tr key={emp.id} className="hover:bg-gray-50 dark:hover:bg-[#222] transition-colors group">
-                    <td className="px-6 py-4">
-                      <Link href={`/empleados/${emp.id}`} className="flex items-center gap-3 group/link">
+                    <td data-titulo className="px-6 py-4">
+                      <Link prefetch={false} href={`/empleados/${emp.id}`} className="flex items-center gap-3 group/link">
                         <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-gray-700 to-black dark:from-gray-500 dark:to-gray-300 flex items-center justify-center text-white text-xs font-bold shadow-sm overflow-hidden shrink-0">
                           {emp.profilePicture ? (
                             <img src={emp.profilePicture} alt={emp.name || emp.username} className="w-full h-full object-cover" />
@@ -164,10 +164,10 @@ export default function EmployeeListClient({ empleados, currentUserRole }: { emp
                         </span>
                       </Link>
                     </td>
-                    <td className="px-6 py-4 text-gray-500 dark:text-gray-400">
+                    <td data-label="Usuario" className="px-6 py-4 text-gray-500 dark:text-gray-400">
                       @{emp.username}
                     </td>
-                    <td className="px-6 py-4">
+                    <td data-label="Rol" className="px-6 py-4">
                       <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${
                         emp.role === 'ADMIN' ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400' :
                         emp.role === 'SUPERADMIN' ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' :
@@ -177,28 +177,28 @@ export default function EmployeeListClient({ empleados, currentUserRole }: { emp
                         {emp.role}
                       </span>
                     </td>
-                    <td className="px-6 py-4 text-gray-500 dark:text-gray-400">
+                    <td data-label="DNI" data-vacio={!emp.dni || undefined} className="px-6 py-4 text-gray-500 dark:text-gray-400">
                       {emp.dni || "—"}
                     </td>
-                    <td className="px-6 py-4 text-gray-500 dark:text-gray-400">
+                    <td data-label="CUIT/CUIL" data-vacio={!emp.cuit || undefined} className="px-6 py-4 text-gray-500 dark:text-gray-400">
                       {emp.cuit || "—"}
                     </td>
-                    <td className="px-6 py-4 text-gray-500 dark:text-gray-400">
+                    <td data-label="Antigüedad" className="px-6 py-4 text-gray-500 dark:text-gray-400">
                       {diasAntiguedad} días
                     </td>
-                    <td className="px-6 py-4">
+                    <td data-acciones className="px-6 py-4">
                         <div className="flex items-center justify-center gap-3 transition-opacity">
-                            <Link 
+                            <Link prefetch={false}
                                 href={`/empleados/${emp.id}`}
-                                className="p-2 text-green-600 bg-green-50 hover:bg-green-100 dark:text-green-400 dark:bg-green-900/20 dark:hover:bg-green-900/40 rounded-lg transition-colors"
+                                className="p-3 md:p-2 text-green-600 bg-green-50 hover:bg-green-100 dark:text-green-400 dark:bg-green-900/20 dark:hover:bg-green-900/40 rounded-lg transition-colors"
                                 title="Ver Perfil"
                             >
                                 <Eye className="w-4 h-4" />
                             </Link>
 
-                            <Link 
+                            <Link prefetch={false}
                                 href={`/empleados/editar/${emp.id}`}
-                                className="p-2 text-blue-600 bg-blue-50 hover:bg-blue-100 dark:text-blue-400 dark:bg-blue-900/20 dark:hover:bg-blue-900/40 rounded-lg transition-colors"
+                                className="p-3 md:p-2 text-blue-600 bg-blue-50 hover:bg-blue-100 dark:text-blue-400 dark:bg-blue-900/20 dark:hover:bg-blue-900/40 rounded-lg transition-colors"
                                 title="Modificar Empleado"
                             >
                                 <Pencil className="w-4 h-4" />
@@ -206,7 +206,7 @@ export default function EmployeeListClient({ empleados, currentUserRole }: { emp
 
                             <button 
                                 onClick={() => handleDeleteClick(emp)}
-                                className="p-2 text-red-600 bg-red-50 hover:bg-red-100 dark:text-red-400 dark:bg-red-900/20 dark:hover:bg-red-900/40 rounded-lg transition-colors"
+                                className="p-3 md:p-2 text-red-600 bg-red-50 hover:bg-red-100 dark:text-red-400 dark:bg-red-900/20 dark:hover:bg-red-900/40 rounded-lg transition-colors"
                                 title="Eliminar Empleado"
                             >
                                 <Trash2 className="w-4 h-4" />

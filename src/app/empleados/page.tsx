@@ -1,26 +1,23 @@
-import { getSession } from "@/lib/session";
-import { redirect } from "next/navigation";
+import { sesionDePagina } from "@/lib/permisos";
 import Link from "next/link";
 import { Users, Plus } from "lucide-react";
 import EmployeeListClient from "./EmployeeListClient";
 import { prisma } from "@/lib/prisma";
+import { DATOS_PUBLICOS } from "@/lib/usuario-publico";
 
 export const metadata = {
   title: "Gestión de Empleados | GestionAR",
 };
 
 export default async function EmpleadosPage() {
-  const session = await getSession();
-
-  if (!session || (session.role !== "ADMIN" && session.role !== "SUPERADMIN")) {
-    redirect("/");
-  }
+  const session = await sesionDePagina("admin");
 
   // Si es SUPERADMIN ve todos los usuarios. Si es ADMIN, solo ve los creados por él mismo.
   const whereClause = session.role === "SUPERADMIN" ? {} : { createdById: session.userId };
 
-  const empleados = await (prisma.user as any).findMany({
+  const empleados = await prisma.user.findMany({
     where: whereClause,
+    select: DATOS_PUBLICOS,
     orderBy: { createdAt: "desc" },
   });
 
@@ -42,7 +39,7 @@ export default async function EmpleadosPage() {
           
           <Link href="/empleados/nuevo" className="group flex items-center gap-2 cursor-pointer justify-center overflow-hidden rounded-lg h-10 px-5 w-fit bg-black text-white shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/20 dark:bg-white dark:text-black font-semibold shrink-0">
             <Plus className="w-5 h-5 transition-transform duration-300 group-hover:scale-110 group-hover:rotate-12" />
-            <span className="hidden sm:inline">Nuevo Usuario</span>
+            <span>Nuevo Usuario</span>
           </Link>
         </div>
 

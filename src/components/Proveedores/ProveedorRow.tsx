@@ -117,15 +117,16 @@ export default function ProveedorRow({ prov, isAdmin, onDeleteSuccess }: Proveed
             ? "bg-neutral-100/50 dark:bg-neutral-800/30 opacity-60 hover:opacity-80 grayscale-[30%]" 
             : "hover:bg-neutral-50 dark:hover:bg-[#333]/50"
     }`}>
-        <td className="px-4 py-3 font-medium text-blue-600 dark:text-blue-400 font-mono">
+        <td data-label="Código" className="px-4 py-3 font-medium text-blue-600 dark:text-blue-400 font-mono">
             {prov.codigo}
         </td>
-        <td className="px-4 py-3">
+        <td data-titulo className="px-4 py-3">
             <div className="flex items-center gap-3">
                 <div className={`h-8 w-8 rounded-full flex items-center justify-center font-bold text-xs ${getAvatarColor(prov.id)}`}>
                     {prov.razonSocial.substring(0, 2).toUpperCase()}
                 </div>
                 <Link 
+                    prefetch={false}
                     href={`/proveedores/${prov.id}`}
                     className={`font-medium cursor-pointer transition-colors ${
                         !prov.activo
@@ -137,8 +138,8 @@ export default function ProveedorRow({ prov, isAdmin, onDeleteSuccess }: Proveed
                 </Link>
             </div>
         </td>
-        <td className="px-4 py-3 text-neutral-500 dark:text-gray-400 hidden md:table-cell">{prov.contacto || "-"}</td>
-        <td className="px-4 py-3 text-neutral-500 dark:text-gray-400 hidden md:table-cell">
+        <td data-label="Contacto" data-vacio={!prov.contacto || undefined} className="px-4 py-3 text-neutral-500 dark:text-gray-400">{prov.contacto || "-"}</td>
+        <td data-label="Teléfono" data-vacio={!prov.telefono || undefined} className="px-4 py-3 text-neutral-500 dark:text-gray-400">
             {prov.telefono ? (
                 <a href={`tel:${prov.telefono}`} className="flex items-center gap-1.5 hover:text-blue-500 transition-colors">
                     <span className="material-symbols-outlined text-[15px]">call</span>
@@ -150,7 +151,7 @@ export default function ProveedorRow({ prov, isAdmin, onDeleteSuccess }: Proveed
         </td>
         
         {isAdmin && (
-            <td className={`px-4 py-3 text-center sticky right-0 z-10 transition-colors shadow-[-1px_0_0_0_#ededed] dark:shadow-[-1px_0_0_0_#333] ${
+            <td data-acciones className={`px-4 py-3 text-center sticky right-0 z-10 transition-colors shadow-[-1px_0_0_0_#ededed] dark:shadow-[-1px_0_0_0_#333] ${
                 !prov.activo 
                     ? "bg-neutral-50 dark:bg-[#1a222e] group-hover:bg-neutral-100 dark:group-hover:bg-[#202936]" 
                     : "bg-white group-hover:bg-neutral-50 dark:bg-[#1e2736] dark:group-hover:bg-[#1a222e]"
@@ -158,6 +159,7 @@ export default function ProveedorRow({ prov, isAdmin, onDeleteSuccess }: Proveed
                 <div className="flex items-center justify-center gap-2">
                     {prov.activo ? (
                         <Link 
+                            prefetch={false}
                             href={`/proveedores/editar/${prov.id}`} 
                             className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-neutral-800 text-white text-xs font-bold rounded-lg hover:bg-black dark:bg-white dark:text-black dark:hover:bg-neutral-200 transition-all duration-300 hover:scale-105 active:scale-95 shadow-sm max-w-[110px]"
                         >
