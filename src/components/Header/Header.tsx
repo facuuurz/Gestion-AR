@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import BackupRestoreModal from "./BackupRestoreModal";
-import { User, Bell, LogOut, Users, Shield, CheckCheck, Trash2 } from "lucide-react";
+import { BookOpen, User, Bell, LogOut, Users, Shield, CheckCheck, Trash2 } from "lucide-react";
 import { logout } from "@/lib/auth";
 import { getRecentNotificationsAction, markNotificationsAsReadAction, deleteNotificationsAction } from "@/actions/notificaciones";
 
@@ -77,10 +77,8 @@ export default function Header({ session }: { session: any }) {
     { name: "Proveedores", href: "/proveedores", icono: "local_shipping" },
     { name: "Historial", href: "/historial-ventas", icono: "receipt_long" },
     ...(isAdmin ? [{ name: "Estadísticas", href: "/estadisticas", icono: "monitoring" }] : []),
-    { name: "Manual", href: "/manual", icono: "menu_book" },
   ];
-  // En el Panel los módulos ya están como tarjetas: arriba queda solo el Manual, que el
-  // administrador no tiene entre ellas.
+  // En el Panel los módulos ya están como tarjetas: arriba no se repiten.
   const enPanel = pathname === "/";
   const esActual = (href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
 
@@ -96,13 +94,6 @@ export default function Header({ session }: { session: any }) {
       </div>
 
       <div className="flex flex-1 justify-end gap-3 xl:gap-6 items-center">
-        {enPanel && isAdmin && (
-          <Link href="/manual" aria-label="Manual" className="flex items-center justify-center h-11 min-w-11 text-sm font-medium text-neutral-600 hover:text-black transition-colors">
-            <span className="material-symbols-outlined sm:!hidden">menu_book</span>
-            <span className="hidden sm:inline">Manual</span>
-          </Link>
-        )}
-
         {!enPanel && <nav aria-label="Principal" className="hidden xl:flex items-center gap-6">
           {navLinks.map((link) => (
             <Link
@@ -370,6 +361,10 @@ export default function Header({ session }: { session: any }) {
                       </button>
                     </>
                   )}
+                  <Link href="/manual" className="flex items-center gap-2 px-4 py-2.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-[#333] transition-colors cursor-pointer" onClick={() => setIsProfileOpen(false)}>
+                    <BookOpen className="w-4 h-4" />
+                    Manual de ayuda
+                  </Link>
                 </div>
 
                 <div className="border-t border-[#ededed] dark:border-[#333] my-1"></div>
